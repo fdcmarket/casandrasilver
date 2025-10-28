@@ -22,10 +22,10 @@ services:
   nextjs:
     build: .
     container_name: nextjs_app
-    working_dir: /app
+    working_dir: /apps
     command: npm run start
     volumes:
-      - ./app:/app
+      - ./apps:/apps
     environment:
       DATABASE_URL: mysql://nextuser:nextpass@mysql:3306/nextapp
       NODE_ENV: production

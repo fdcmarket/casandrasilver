@@ -1,0 +1,22 @@
+// MUI Imports
+import Grid from '@mui/material/Grid'
+
+// Component Imports
+import MasterSupplierTable from '@views/apps/ecommerce/master/customers/CustomerTable'
+
+const StokItemIputList = async () => {
+  // Vars
+
+  return (
+    <Grid container spacing={6}>
+      <Grid item xs={12}>
+        {/* <ProductCard /> */}
+      </Grid>
+      <Grid item xs={12}>
+        <MasterSupplierTable />
+      </Grid>
+    </Grid>
+  )
+}
+
+export default StokItemIputList
