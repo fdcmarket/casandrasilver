@@ -21,9 +21,9 @@ services:
     working_dir: /apps
     command: npm run start
     volumes:
-      - ./apps:/apps
+      - ./apps:/apps                # Mount folder source agar bisa diubah dari host
+      - /apps/node_modules          # Hindari node_modules bentrok
     environment:
-      # ✅ gunakan hostname "mysql" karena itu service internal Docker
       DATABASE_URL: mysql://nextuser:nextpass@mysql:3306/nextapp
       NODE_ENV: production
     depends_on:
@@ -40,6 +40,8 @@ services:
       - "80:80"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./apps/.next:/usr/share/nginx/html/.next:ro
+      - ./apps/public:/usr/share/nginx/html/public:ro
 
 volumes:
   mysql_data:

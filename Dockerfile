@@ -3,45 +3,35 @@
 # -----------------------------------------------------------------------------
     FROM node:20-alpine AS builder
 
-    # Install library sistem yang dibutuhkan Prisma
-    RUN apk add --no-cache openssl libc6-compat
-    
     WORKDIR /apps
     
-    # Salin file package.json dan lock
+    # Salin file package.json agar cache efisien
     COPY apps/package*.json ./
     
-    # Install dependencies
+    # Install dependencies (gunakan cache layer)
     RUN npm install
     
-    # Salin seluruh source code (termasuk prisma schema)
+    # Salin source code aplikasi
     COPY apps ./
     
-    # ✅ Debug: pastikan file prisma ada
-    RUN ls -la src/prisma
-    
-    # Copy file .env.copy → .env agar build bisa membaca variabel
-    RUN cp .env.copy .env
-    
-    # Generate Prisma client (wajib sebelum build)
-    RUN npx prisma generate
-    
-    # Build Next.js
+    # Build Next.js (tanpa prisma)
     RUN npm run build
     
     # -----------------------------------------------------------------------------
-    # Stage 2: Nginx untuk serve hasil build
+    # Stage 2: Runtime
     # -----------------------------------------------------------------------------
-    FROM nginx:alpine
+    FROM node:20-alpine AS runner
     
-    # Copy hasil build dari stage builder
-    COPY --from=builder /apps/.next /usr/share/nginx/html/.next
-    COPY --from=builder /apps/public /usr/share/nginx/html/public
-    COPY --from=builder /apps/package.json /usr/share/nginx/html/package.json
+    WORKDIR /apps
     
-    # Copy konfigurasi nginx
-    COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+    # Copy hasil build dan node_modules dari builder
+    COPY --from=builder /apps/.next ./.next
+    COPY --from=builder /apps/node_modules ./node_modules
+    COPY --from=builder /apps/package*.json ./
+    COPY --from=builder /apps/public ./public
     
-    EXPOSE 80
-    CMD ["nginx", "-g", "daemon off;"]
+    # Jalankan app (Next.js standalone mode bisa lebih efisien)
+    ENV NODE_ENV=production
+    EXPOSE 3000
+    CMD ["npm", "run", "start"]
     
