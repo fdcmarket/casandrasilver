@@ -11,18 +11,19 @@ services:
       MYSQL_USER: nextuser
       MYSQL_PASSWORD: nextpass
     ports:
-      - "3306:3306"
+      - "3192:3306"
     volumes:
       - mysql_data:/var/lib/mysql
 
   nextjs:
     build: .
     container_name: nextjs_app
-    working_dir: /app
+    working_dir: /apps
     command: npm run start
     volumes:
-      - ./app:/app
+      - ./apps:/apps
     environment:
+      # ✅ gunakan hostname "mysql" karena itu service internal Docker
       DATABASE_URL: mysql://nextuser:nextpass@mysql:3306/nextapp
       NODE_ENV: production
     depends_on:
