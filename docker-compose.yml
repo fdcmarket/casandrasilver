@@ -18,11 +18,11 @@ services:
   nextjs:
     build: .
     container_name: nextjs_app
-    working_dir: /apps
+    working_dir: /erp-casandra
     command: npm run start
     volumes:
-      - ./apps:/apps                # Mount folder source agar bisa diubah dari host
-      - /apps/node_modules          # Hindari node_modules bentrok
+      - ./erp-casandra:/erp-casandra                # Mount folder source agar bisa diubah dari host
+      - /erp-casandara/node_modules          # Hindari node_modules bentrok
     environment:
       DATABASE_URL: mysql://nextuser:nextpass@mysql:3306/nextapp
       NODE_ENV: production
@@ -37,11 +37,11 @@ services:
     depends_on:
       - nextjs
     ports:
-      - "80:80"
+      - "8213:80"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./apps/.next:/usr/share/nginx/html/.next:ro
-      - ./apps/public:/usr/share/nginx/html/public:ro
+      - ./erp-casandra/.next:/usr/share/nginx/html/.next:ro
+      - ./erp-casandra/public:/usr/share/nginx/html/public:ro
 
 volumes:
   mysql_data:
