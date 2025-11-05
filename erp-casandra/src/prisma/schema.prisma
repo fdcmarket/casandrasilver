@@ -444,10 +444,10 @@ model Customer {
   updated_at DateTime?
   deleted_at DateTime?
 
-  type        MasterCustomerType? @relation(fields: [typeId], references: [id])
-  sales       Sale[]
-  orders      Order[]
-  receivables Receivable[]
+  type       MasterCustomerType? @relation(fields: [typeId], references: [id])
+  sales      Sale[]
+  orders     Order[]
+  Receivable Receivable[]
 
   @@map("customers")
 }
@@ -492,6 +492,7 @@ model Expense {
 
 model Receivable {
   id          String   @id @default(cuid())
+  name        String
   description String?
   amount      Decimal  @db.Decimal(12, 2)
   dueDate     DateTime

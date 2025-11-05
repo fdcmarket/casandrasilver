@@ -22,7 +22,7 @@ type AddExpenseDrawerProps = {
 }
 
 export default function AddExpenseDrawer({ open, onClose, onSaved, editData }: AddExpenseDrawerProps) {
-    const { data: session } = useSession()
+  const { data: session } = useSession()
   const [loading, setLoading] = useState(false)
   const [code, setCode] = useState('')
   const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'))

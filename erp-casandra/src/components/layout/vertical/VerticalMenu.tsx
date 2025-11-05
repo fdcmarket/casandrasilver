@@ -95,9 +95,6 @@ const VerticalMenu = ({ dictionary, scrollMenu }: Props) => {
           <MenuItem href='/dashboard/pembelian' icon={<i className='tabler-shopping-cart' />}>
             Ringkasan Pembelian
           </MenuItem>
-          <MenuItem href='/dashboard/notifikasi' icon={<i className='tabler-bell' />}>
-            Notifikasi Penting
-          </MenuItem>
         </SubMenu>
 
         {/* Data Barang */}
@@ -149,7 +146,7 @@ const VerticalMenu = ({ dictionary, scrollMenu }: Props) => {
           <MenuItem href='/apps/casandra/master/customer' icon={<i className='tabler-users' />}>
             Kelola Data Konsumen
           </MenuItem>
-          <MenuItem href='/konsumen/riwayat' icon={<i className='tabler-history' />}>
+          <MenuItem href='/apps/casandra/transaksi/customer-history' icon={<i className='tabler-history' />}>
             Riwayat Transaksi Konsumen
           </MenuItem>
         </MenuSection>
@@ -184,7 +181,7 @@ const VerticalMenu = ({ dictionary, scrollMenu }: Props) => {
           <MenuItem href='/apps/casandra/keuangan/riwayat' icon={<i className='tabler-chart-pie' />}>
             Akumulasi Keuangan
           </MenuItem>
-          <MenuItem href='/keuangan/piutang' icon={<i className='tabler-calculator' />}>
+          <MenuItem href='/apps/casandra/keuangan/piutang' icon={<i className='tabler-calculator' />}>
             Hitung Piutang
           </MenuItem>
         </MenuSection>
