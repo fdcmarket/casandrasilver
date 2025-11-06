@@ -5,7 +5,7 @@ import PricePage from '@/app/[lang]/(dashboard)/(private)/pages/pricing/page'
 
 export async function GET(request: NextRequest) {
   try {
-    const itemTypes = await prisma.MasterItemInputType.findMany({
+    const itemTypes = await prisma.masterItemInputType.findMany({
       select: {
         id: true,
         code: true,

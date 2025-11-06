@@ -6,7 +6,7 @@ type TransactionDetail = {
   type: 'PEMBELIAN' | 'PENJUALAN' | 'PEMASUKAN' | 'PENGELUARAN' | 'ONGKOS'
   description: string
   amount: number
-  code?: string
+  code?: string | null // ← Perbaiki di sini
   time?: string
 }
 
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       expenses,
       services
     ] = await Promise.all([
-      // Pembelian (Purchases) - DIPERBAIKI: include items untuk hitung total
+      // Pembelian (Purchases)
       prisma.purchase.findMany({
         where: {
           date: {
@@ -145,9 +145,8 @@ export async function GET(request: NextRequest) {
     // Format data menjadi struktur yang konsisten
     const transactionDetails: TransactionDetail[] = []
 
-    // Process Purchases - DIPERBAIKI: Hitung total dari items
+    // Process Purchases
     purchases.forEach(purchase => {
-      // Hitung total price dari semua items
       const totalAmount = purchase.items.reduce((sum, item) => {
         return sum + (Number(item.price) * item.quantity)
       }, 0)
@@ -158,7 +157,7 @@ export async function GET(request: NextRequest) {
           type: 'PEMBELIAN',
           description: `Pembelian ${purchase.purchaseType?.name || 'Barang'}`,
           amount: totalAmount,
-          code: purchase.code,
+          code: purchase.code, // string
           time: purchase.date.toLocaleTimeString('id-ID', { 
             hour: '2-digit', 
             minute: '2-digit' 
@@ -175,7 +174,7 @@ export async function GET(request: NextRequest) {
           type: 'PENJUALAN',
           description: `Penjualan kepada ${sale.customer?.name || 'Pelanggan'}`,
           amount: Number(sale.totalPrice),
-          code: sale.code,
+          code: sale.code, // string
           time: sale.date.toLocaleTimeString('id-ID', { 
             hour: '2-digit', 
             minute: '2-digit' 
@@ -192,7 +191,7 @@ export async function GET(request: NextRequest) {
           type: 'PEMASUKAN',
           description: income.description || 'Pemasukan Lainnya',
           amount: Number(income.amount),
-          code: income.code,
+          code: income.code, // string
           time: income.date.toLocaleTimeString('id-ID', { 
             hour: '2-digit', 
             minute: '2-digit' 
@@ -209,7 +208,7 @@ export async function GET(request: NextRequest) {
           type: 'PENGELUARAN',
           description: expense.description || 'Pengeluaran Lainnya',
           amount: Number(expense.amount),
-          code: expense.code,
+          code: expense.code, // string | null
           time: expense.date.toLocaleTimeString('id-ID', { 
             hour: '2-digit', 
             minute: '2-digit' 
@@ -226,7 +225,7 @@ export async function GET(request: NextRequest) {
           type: 'ONGKOS',
           description: `${service.service_type} - ${service.item_name || 'Tanpa Nama Item'}`,
           amount: Number(service.amount),
-          code: service.code,
+          code: service.code, // string
           time: service.date.toLocaleTimeString('id-ID', { 
             hour: '2-digit', 
             minute: '2-digit' 
@@ -246,7 +245,6 @@ export async function GET(request: NextRequest) {
       totalTransactions: transactionDetails.length,
       transactions: transactionDetails
     })
-
   } catch (error) {
     console.error("Error fetching transaction details:", error)
     return NextResponse.json(

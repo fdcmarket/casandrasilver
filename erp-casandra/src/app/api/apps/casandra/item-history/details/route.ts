@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
           deleted_at: null
         },
         include: {
-          //customer: true
+          customer: true
         }
       }),
 
@@ -118,6 +118,7 @@ export async function GET(request: NextRequest) {
         include: {
           details: {
             where: {
+              // Filter sudah dilakukan di query level
               variance: { lt: 0 }
             },
             include: {
@@ -143,7 +144,7 @@ export async function GET(request: NextRequest) {
         description: `Service Cucian - ${transaction.description || 'Tanpa keterangan'}`,
         quantity: 1,
         weight: 0,
-        amount: transaction.amount,
+        amount: Number(transaction.amount),
         code: transaction.code,
         customer: transaction.customer?.name,
         timestamp: transaction.date.toISOString()
@@ -152,7 +153,7 @@ export async function GET(request: NextRequest) {
 
     // Process Penjualan
     sales.forEach(sale => {
-      const totalWeight = sale.saleItems.reduce((sum, item) => sum + (item.items?.weight || 0), 0)
+      const totalWeight = sale.saleItems.reduce((sum, item) => sum + Number(item.items?.weight || 0), 0)
       const totalQuantity = sale.saleItems.reduce((sum, item) => sum + item.quantity, 0)
       
       transactions.push({
@@ -160,7 +161,7 @@ export async function GET(request: NextRequest) {
         description: `Penjualan - ${sale.customer?.name || 'Tanpa customer'}`,
         quantity: totalQuantity,
         weight: totalWeight,
-        amount: sale.totalPrice,
+        amount: Number(sale.totalPrice),
         code: sale.code,
         customer: sale.customer?.name,
         timestamp: sale.date.toISOString()
@@ -174,7 +175,7 @@ export async function GET(request: NextRequest) {
           type: 'barang_baru' as const,
           description: `Barang Masuk - ${detail.stockItem?.item_type?.name || 'Unknown'}`,
           quantity: detail.quantity,
-          weight: detail.weight || 0,
+          weight: Number(detail.weight || 0),
           code: inbound.code,
           supplier: inbound.supplier?.name || detail.MasterSupplier?.name,
           timestamp: inbound.date.toISOString()
@@ -189,22 +190,25 @@ export async function GET(request: NextRequest) {
           type: 'barang_keluar' as const,
           description: `Barang Keluar - ${detail.stockItem?.item_type?.name || 'Unknown'}`,
           quantity: detail.quantity,
-          weight: detail.weight,
+          weight: Number(detail.weight),
           code: outbound.code,
           timestamp: outbound.date.toISOString()
         })
       })
     })
 
-    // Process Barang Hilang
+    // Process Barang Hilang - DIPERBAIKI: konversi Decimal ke Number
     stockOpnames.forEach(opname => {
       opname.details.forEach(detail => {
-        if (detail.variance && detail.variance < 0) {
+        // Konversi variance dari Decimal ke Number sebelum dibandingkan
+        const varianceNumber = detail.variance ? Number(detail.variance) : 0
+        
+        if (varianceNumber < 0) {
           transactions.push({
             type: 'barang_hilang' as const,
             description: `Barang Hilang - ${detail.stockItem?.item_type?.name || 'Unknown'}`,
-            quantity: Math.abs(detail.actualQuantity - detail.systemQuantity),
-            weight: Math.abs(detail.variance),
+            quantity: Math.abs((detail.actualQuantity || 0) - detail.systemQuantity),
+            weight: Math.abs(varianceNumber),
             code: opname.code,
             timestamp: opname.date.toISOString()
           })
@@ -217,18 +221,19 @@ export async function GET(request: NextRequest) {
 
     // Calculate summary
     const summary = {
-      totalCucian: serviceTransactions.reduce((sum, t) => sum + (t.amount || 0), 0),
-      totalPenjualan: sales.reduce((sum, s) => sum + (s.totalPrice || 0), 0),
+      totalCucian: serviceTransactions.reduce((sum, t) => sum + Number(t.amount || 0), 0),
+      totalPenjualan: sales.reduce((sum, s) => sum + Number(s.totalPrice || 0), 0),
       totalBarangBaru: stockInbounds.reduce((sum, i) => 
-        sum + i.details.reduce((detailSum, d) => detailSum + (d.weight || 0), 0), 0
+        sum + i.details.reduce((detailSum, d) => detailSum + Number(d.weight || 0), 0), 0
       ),
       totalBarangKeluar: stockOutbounds.reduce((sum, o) => 
-        sum + o.details.reduce((detailSum, d) => detailSum + d.weight, 0), 0
+        sum + o.details.reduce((detailSum, d) => detailSum + Number(d.weight), 0), 0
       ),
       totalBarangHilang: stockOpnames.reduce((sum, o) => 
-        sum + o.details.reduce((detailSum, d) => 
-          detailSum + (d.variance && d.variance < 0 ? Math.abs(d.variance) : 0), 0
-        ), 0
+        sum + o.details.reduce((detailSum, d) => {
+          const variance = d.variance ? Number(d.variance) : 0
+          return detailSum + (variance < 0 ? Math.abs(variance) : 0)
+        }, 0), 0
       )
     }
 
@@ -246,8 +251,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Internal server error',
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        error: 'Internal server error'
       },
       { status: 500 }
     )

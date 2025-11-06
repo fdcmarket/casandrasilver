@@ -1,5 +1,8 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '../../../../../../../../libs/prisma'
+
 // PUT /api/apps/casandra/stock-opname/correction/[correctionId]
-export async function PUT_correction(req: NextRequest, { params }: { params: { correctionId: string } }) {
+export async function PUT(req: NextRequest, { params }: { params: { correctionId: string } }) {
     try {
       const { correctionId } = params
       const body = await req.json()

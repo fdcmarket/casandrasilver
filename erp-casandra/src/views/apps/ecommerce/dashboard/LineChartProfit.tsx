@@ -18,8 +18,11 @@ const AppReactApexCharts = dynamic(() => import('@/libs/styles/AppReactApexChart
 
 // Vars
 const series = [{ data: [0, 19, 7, 27, 15, 40] }]
+interface LineChartProfitProps {
+  data?: any[] // Ganti any dengan tipe yang lebih spesifik
+}
 
-const LineChartProfit = () => {
+const LineChartProfit = ({data= []}:LineChartProfitProps ) => {
   // Hooks
   const theme = useTheme()
 

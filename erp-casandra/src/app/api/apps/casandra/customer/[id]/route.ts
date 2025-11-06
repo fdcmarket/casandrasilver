@@ -3,49 +3,82 @@ import { NextResponse } from 'next/server'
 
 import { prisma } from '../../../../../../libs/prisma'
 
-// GET - Get single kadar by ID
+// GET - Get single customer by ID
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const kadar = await prisma.Customer.findUnique({
-      where: { id: params.id }
+    const customer = await prisma.customer.findUnique({
+      where: { id: params.id },
+      include: {
+        type: true // Include customer type data
+      }
     })
 
-    if (!kadar) {
-      return NextResponse.json({ success: false, error: 'Data kadar tidak ditemukan' }, { status: 404 })
+    if (!customer) {
+      return NextResponse.json({ success: false, error: 'Data customer tidak ditemukan' }, { status: 404 })
     }
 
-    return NextResponse.json({ success: true, data: kadar })
+    return NextResponse.json({ success: true, data: customer })
   } catch (error) {
-    console.error('Error fetching master kadar:', error)
+    console.error('Error fetching customer:', error)
 
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
 }
 
-// PUT - Update kadar
+// PUT - Update customer
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { name, address, phone, email, typeId,no_member } = await request.json()
+    const { name, address, phone, email, typeId, no_member } = await request.json()
 
     // Validation
-    if (!name  || !phone || !typeId) {
-      return NextResponse.json({ success: false, error: 'Semua field harus diisi' }, { status: 400 })
+    if (!name || !phone || !typeId) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Nama, telepon, dan tipe customer harus diisi' 
+      }, { status: 400 })
     }
 
-    // // Check if code already exists (excluding current item)
-    // const existingKadar = await prisma.Customer.findFirst({
-    //   where: {
-    //     name,
-    //     id: { not: params.id }
-    //   }
-    // })
+    // Check if customer exists
+    const existingCustomer = await prisma.customer.findUnique({
+      where: { id: params.id }
+    })
 
-    // if (existingKadar) {
-    //   return NextResponse.json({ success: false, error: 'suppliaer sudah ada' }, { status: 400 })
-    // }
+    if (!existingCustomer) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Data customer tidak ditemukan' 
+      }, { status: 404 })
+    }
 
-    // Update kadar
-    const updatedKadar = await prisma.Customer.update({
+    // Check if phone already exists (excluding current customer)
+    const existingPhone = await prisma.customer.findFirst({
+      where: {
+        phone,
+        id: { not: params.id }
+      }
+    })
+
+    if (existingPhone) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Nomor telepon sudah digunakan oleh customer lain' 
+      }, { status: 400 })
+    }
+
+    // Check if customer type exists
+    const customerType = await prisma.masterCustomerType.findUnique({
+      where: { id: typeId }
+    })
+
+    if (!customerType) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Tipe customer tidak valid' 
+      }, { status: 400 })
+    }
+
+    // Update customer
+    const updatedCustomer = await prisma.customer.update({
       where: { id: params.id },
       data: {
         name,
@@ -53,57 +86,86 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         phone,
         email,
         typeId,
-        no_member
+        no_member,
+        updated_at: new Date()
+      },
+      include: {
+        type: true
       }
     })
 
     return NextResponse.json({
       success: true,
-      data: updatedKadar,
-      message: 'Data Customer berhasil diperbarui'
+      data: updatedCustomer,
+      message: 'Data customer berhasil diperbarui'
     })
   } catch (error) {
-    console.error('Error updating Customer:', error)
+    console.error('Error updating customer:', error)
 
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ 
+      success: false, 
+      error: 'Internal server error' 
+    }, { status: 500 })
   }
 }
 
-// DELETE - Delete kadar
+// DELETE - Delete customer
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    // Check if kadar exists
-    const existingKadar = await prisma.Customer.findUnique({
-      where: { id: params.id }
+    // Check if customer exists
+    const existingCustomer = await prisma.customer.findUnique({
+      where: { id: params.id },
+      include: {
+        sales: {
+          take: 1 // Just check if there are any sales
+        },
+        orders: {
+          take: 1 // Just check if there are any orders
+        },
+        Receivable: {
+          take: 1 // Just check if there are any receivables
+        }
+      }
     })
 
-    if (!existingKadar) {
-      return NextResponse.json({ success: false, error: 'Data Customer tidak ditemukan' }, { status: 404 })
+    if (!existingCustomer) {
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Data customer tidak ditemukan' 
+      }, { status: 404 })
     }
 
-    // // Check if kadar is used in items
-    // if (existingKadar.items.length > 0 || existingKadar.stockItems.length > 0) {
-    //   return NextResponse.json(
-    //     {
-    //       success: false,
-    //       error: 'Tidak dapat menghapus kadar karena sudah digunakan dalam data item atau stok'
-    //     },
-    //     { status: 400 }
-    //   )
-    // }
+    // Check if customer is used in sales, orders, or receivables
+    if (existingCustomer.sales.length > 0 || 
+        existingCustomer.orders.length > 0 || 
+        existingCustomer.Receivable.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Tidak dapat menghapus customer karena sudah memiliki transaksi (penjualan, order, atau piutang)'
+        },
+        { status: 400 }
+      )
+    }
 
-    // Delete kadar
-    await prisma.Customer.delete({
-      where: { id: params.id }
+    // Soft delete customer (set deleted_at)
+    await prisma.customer.update({
+      where: { id: params.id },
+      data: {
+        deleted_at: new Date()
+      }
     })
 
     return NextResponse.json({
       success: true,
-      message: 'Data Customer berhasil dihapus'
+      message: 'Data customer berhasil dihapus'
     })
   } catch (error) {
-    console.error('Error deleting master Customer:', error)
+    console.error('Error deleting customer:', error)
 
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ 
+      success: false, 
+      error: 'Internal server error' 
+    }, { status: 500 })
   }
 }

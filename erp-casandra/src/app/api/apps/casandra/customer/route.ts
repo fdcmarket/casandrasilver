@@ -28,10 +28,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Get total count
-    const totalCount = await prisma.Customer.count({ where: whereClause })
+    const totalCount = await prisma.customer.count({ where: whereClause })
 
     // Get data
-    const data = await prisma.Customer.findMany({
+    const data = await prisma.customer.findMany({
       where: whereClause,
       include: {
         type:{ select: { id: true, code: true, name: true } }
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     // }
 
     // Create new kadar
-    const newKadar = await prisma.Customer.create({
+    const newKadar = await prisma.customer.create({
       data: {
         name,
         email,

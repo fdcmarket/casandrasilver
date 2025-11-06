@@ -2,7 +2,7 @@
 import Grid from '@mui/material/Grid'
 
 // Component Imports
-import PurchaseListTable from '@views/apps/ecommerce/master/pembelian/view/PembelianDetail'
+import ViewPurchasePage from '@views/apps/ecommerce/master/pembelian/PembelianDetail'
 
 // Data Imports
 import { getEcommerceData } from '@/app/server/actions'
@@ -23,7 +23,7 @@ const eCommerceProductsList = async ({ params }: PageProps) => {
         {/* <ProductCard /> */}
       </Grid>
       <Grid item xs={12}>
-        <PurchaseListTable id={id} />
+        <ViewPurchasePage id={id} />
       </Grid>
     </Grid>
   )

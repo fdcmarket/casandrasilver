@@ -53,16 +53,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing required fields' }, { status: 400 })
     }
 
-    const user = await prisma.user.findUnique({ where: { email: created_email } })
-    const created_by_id = user ? user.id : null
-    const expense = await prisma.expense.create({
-      data: { code, date: new Date(date), amount, description, image_path_url, created_by_id }
+    // Cari user dan pastikan ada
+    const user = await prisma.user.findUnique({ 
+      where: { email: created_email } 
     })
 
-    
+    if (!user) {
+      return NextResponse.json({ 
+        success: false, 
+        message: 'User tidak ditemukan' 
+      }, { status: 404 })
+    }
+
+    const expense = await prisma.expense.create({
+      data: { 
+        code, 
+        date: new Date(date), 
+        amount, 
+        description, 
+        image_path_url, 
+        created_by_id: user.id // ← Pastikan tidak null
+      }
+    })
+
+    // Buat cash flow
     await prisma.cashFlow.create({
       data: {
-        code: code,
+        code: code || `EXP-${Date.now()}`,
         type: 'expense',
         amount: expense.amount,
         description: `Pengeluaran dari transaksi ${expense.code}`,

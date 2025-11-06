@@ -6,7 +6,7 @@ import { prisma } from '../../../../../../../libs/prisma'
 // GET - Get single jenisBarang by ID
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const jenisBarang = await prisma.MasterItemType.findUnique({
+    const jenisBarang = await prisma.masterItemType.findUnique({
       where: { id: params.id }
     })
 
@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     }
 
     // Check if code already exists (excluding current item)
-    const existingjenisBarang = await prisma.MasterItemType.findFirst({
+    const existingjenisBarang = await prisma.masterItemType.findFirst({
       where: {
         code,
         id: { not: params.id }
@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     }
 
     // Update jenisBarang
-    const updatedjenisBarang = await prisma.MasterItemType.update({
+    const updatedjenisBarang = await prisma.masterItemType.update({
       where: { id: params.id },
       data: {
         code,
@@ -69,7 +69,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     // Check if jenisBarang exists
-    const existingjenisBarang = await prisma.MasterItemType.findUnique({
+    const existingjenisBarang = await prisma.masterItemType.findUnique({
       where: { id: params.id },
       include: {
         items: true,
@@ -93,7 +93,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     }
 
     // Delete jenisBarang
-    await prisma.MasterItemType.delete({
+    await prisma.masterItemType.delete({
       where: { id: params.id }
     })
 

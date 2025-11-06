@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '../../../../../../../../libs/prisma'
 // PUT /api/apps/casandra/stock-opname/[id]/detail/[detailId]
-export async function PUT_detail(req: NextRequest, { params }: { params: { id: string, detailId: string } }) {
+export async function PUT(req: NextRequest, { params }: { params: { id: string, detailId: string } }) {
     try {
       const { id, detailId } = params
       const body = await req.json()

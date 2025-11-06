@@ -77,8 +77,11 @@ const data: DataType[] = [
     avatarIcon: 'tabler-browser-check'
   }
 ]
+interface TransactionsProps {
+  data?: any[]
+}
 
-const Transactions = () => {
+const Transactions = ({data = []}: TransactionsProps) => {
   return (
     <Card className='bs-full flex flex-col'>
       <CardHeader

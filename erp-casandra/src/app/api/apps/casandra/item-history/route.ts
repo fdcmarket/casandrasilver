@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '../../../../../libs/prisma'
-import { Prisma } from '@prisma/client' // Import Prisma untuk menggunakan Prisma.sql
+import { Prisma } from '@prisma/client'
+
+interface TotalCountResult {
+  total: string
+}
+
+interface DateResult {
+  tanggal: Date
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,34 +19,25 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '10')
     const skip = (page - 1) * limit
 
-    // Sorting parameters
-    const sortBy = searchParams.get('sortBy') || 'tanggal'
-    const sortOrder = searchParams.get('sortOrder') || 'desc'
-
     // Filter parameters
-    const searchTerm = searchParams.get('search') || ''
     const startDate = searchParams.get('startDate') || ''
     const endDate = searchParams.get('endDate') || ''
     const specificDate = searchParams.get('date') || ''
 
-    // Build date filter conditions
-    let dateWhereConditions: string[] = []
+    // Build date filter conditions menggunakan Prisma.sql
+    let dateWhereClause = Prisma.empty
     let dateParams: any[] = []
 
     if (startDate && endDate) {
-      dateWhereConditions.push(`date >= ? AND date <= ?`)
-      dateParams.push(new Date(startDate), new Date(endDate))
+      dateWhereClause = Prisma.sql`WHERE date >= ${new Date(startDate)} AND date <= ${new Date(endDate)}`
     } else if (specificDate) {
-      dateWhereConditions.push(`date >= ? AND date < ?`)
-      dateParams.push(new Date(specificDate), new Date(new Date(specificDate).getTime() + 24 * 60 * 60 * 1000))
+      const specificDateObj = new Date(specificDate)
+      const nextDay = new Date(specificDateObj.getTime() + 24 * 60 * 60 * 1000)
+      dateWhereClause = Prisma.sql`WHERE date >= ${specificDateObj} AND date < ${nextDay}`
     }
 
-    const dateWhereClause = dateWhereConditions.length > 0 
-      ? `WHERE ${dateWhereConditions.join(' AND ')}` 
-      : ''
-
-    // Query untuk mendapatkan semua tanggal yang ada data transaksinya
-    const allDatesQuery = await prisma.$queryRawUnsafe(`
+    // Query untuk mendapatkan semua tanggal yang ada data transaksinya - DIPERBAIKI
+    const allDatesQuery = await prisma.$queryRaw<DateResult[]>`
       SELECT DISTINCT DATE(date) as tanggal
       FROM (
         SELECT date FROM stock_inbound WHERE deleted_at IS NULL
@@ -49,23 +48,25 @@ export async function GET(request: NextRequest) {
       ) all_dates
       ${dateWhereClause}
       ORDER BY tanggal DESC
-      LIMIT ? OFFSET ?
-    `, ...dateParams, limit, skip)
+      LIMIT ${limit}
+      OFFSET ${skip}
+    `
 
-    const totalCountQuery = await prisma.$queryRawUnsafe(`
+    // Query untuk total count - DIPERBAIKI
+    const totalCountQuery = await prisma.$queryRaw<TotalCountResult[]>`
       SELECT COUNT(DISTINCT DATE(date)) as total
       FROM (
         SELECT date FROM stock_inbound WHERE deleted_at IS NULL
-        UNION SELECT date FROM stock_outbound  WHERE deleted_at IS NULL
+        UNION SELECT date FROM stock_outbound WHERE deleted_at IS NULL
         UNION SELECT date FROM sales WHERE deleted_at IS NULL
         UNION SELECT date FROM service_transactions WHERE deleted_at IS NULL
         UNION SELECT date FROM stock_opnames WHERE deleted_at IS NULL
       ) all_dates
       ${dateWhereClause}
-    `, ...dateParams)
+    `
 
     const totalCount = parseInt(totalCountQuery[0]?.total || '0')
-    const dates = allDatesQuery as { tanggal: Date }[]
+    const dates = allDatesQuery
 
     // Jika tidak ada data, return empty array
     if (dates.length === 0) {
@@ -204,16 +205,16 @@ export async function GET(request: NextRequest) {
         const beratAwal = openingData?.actualTotalWeight || 0
         const jumlahAwal = openingData?.actualTotalQuantity || 0
         
-        const totalBerat = beratAwal + 
-          (barangBaruData._sum.weight || 0) - 
-          (penjualanData._sum.quantity || 0) - 
-          (barangKeluarData._sum.weight || 0) -
-          (barangHilangData._sum.variance ? Math.abs(barangHilangData._sum.variance) : 0)
+        const totalBerat = Number(beratAwal) + 
+          Number(barangBaruData._sum.weight || 0) - 
+          Number(penjualanData._sum.quantity || 0) - 
+          Number(barangKeluarData._sum.weight || 0) -
+          Number(barangHilangData._sum.variance ? Math.abs(Number(barangHilangData._sum.variance)) : 0)
 
-        const totalJumlah = jumlahAwal + 
-          (barangBaruData._sum.quantity || 0) - 
-          (penjualanData._sum.quantity || 0) - 
-          (barangKeluarData._sum.quantity || 0)
+        const totalJumlah = Number(jumlahAwal) + 
+          Number(barangBaruData._sum.quantity || 0) - 
+          Number(penjualanData._sum.quantity || 0) - 
+          Number(barangKeluarData._sum.quantity || 0)
 
         return {
           tanggal: dateStr,
@@ -226,9 +227,9 @@ export async function GET(request: NextRequest) {
           barang_baru_jumlah: Number(barangBaruData._sum.quantity || 0),
           barang_keluar_berat: Number(barangKeluarData._sum.weight || 0),
           barang_keluar_jumlah: Number(barangKeluarData._sum.quantity || 0),
-          total_berat: Number(totalBerat),
-          total_jumlah: Number(totalJumlah),
-          barang_hilang_berat: Number(barangHilangData._sum.variance ? Math.abs(barangHilangData._sum.variance) : 0),
+          total_berat: totalBerat,
+          total_jumlah: totalJumlah,
+          barang_hilang_berat: Number(barangHilangData._sum.variance ? Math.abs(Number(barangHilangData._sum.variance)) : 0),
           barang_hilang_jumlah: 0
         }
       })
@@ -249,8 +250,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { 
         success: false, 
-        error: 'Internal server error',
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        error: 'Internal server error'
       },
       { status: 500 }
     )

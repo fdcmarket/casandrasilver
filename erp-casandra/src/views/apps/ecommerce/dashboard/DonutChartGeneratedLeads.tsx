@@ -16,8 +16,10 @@ import type { ApexOptions } from 'apexcharts'
 const AppReactApexCharts = dynamic(() => import('@/libs/styles/AppReactApexCharts'))
 
 const series = [32, 41, 41, 70]
-
-const BarChartRevenueGrowth = () => {
+interface BarChartRevenueGrowthProps {
+  data?: any[] // Ganti any dengan tipe yang lebih spesifik
+}
+const BarChartRevenueGrowth = ({data = []}: BarChartRevenueGrowthProps) => {
   // Hook
   const theme = useTheme()
 

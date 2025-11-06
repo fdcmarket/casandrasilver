@@ -50,8 +50,8 @@ const DashboardCRM = () => {
           avatarIcon='tabler-credit-card'
           avatarSkin='light'
           avatarSize={44}
-          chipText={data?.statistics.totalProfit >= 0 ? '+12.2%' : '-12.2%'}
-          chipColor={data?.statistics.totalProfit >= 0 ? 'success' : 'error'}
+          chipText={(data?.statistics?.totalProfit ?? 0) >= 0 ? '+12.2%' : '-12.2%'}
+          chipColor={(data?.statistics?.totalProfit ?? 0) >= 0 ? 'success' : 'error'}
           chipVariant='tonal'
         />
       </Grid>
@@ -73,19 +73,19 @@ const DashboardCRM = () => {
         <BarChartRevenueGrowth />
       </Grid>
       <Grid item xs={12} lg={8}>
-        <EarningReportsWithTabs data={data?.charts.monthlyEarnings} />
+        {/* <EarningReportsWithTabs data={data?.charts.monthlyEarnings} /> */}
       </Grid>
       <Grid item xs={12} md={6} lg={4}>
-        <RadarSalesChart data={data?.charts.salesByCustomerType} />
+        {/* <RadarSalesChart data={data?.charts.salesByCustomerType} /> */}
       </Grid>
       <Grid item xs={12} md={6} lg={4}>
-        <SalesByCountries data={data?.charts.bestSellingItems} />
+        {/* <SalesByCountries data={data?.charts.bestSellingItems} /> */}
       </Grid>
       <Grid item xs={12} md={6} lg={4}>
-        <ProjectStatus data={data?.charts.orderStatus} />
+        {/* <ProjectStatus data={data?.charts.orderStatus} /> */}
       </Grid>
       <Grid item xs={12} md={6} lg={4}>
-        <ActiveProjects count={data?.statistics.activeOrders} />
+        {/* <ActiveProjects count={data?.statistics.activeOrders} /> */}
       </Grid>
       <Grid item xs={12} md={6}>
         <LastTransaction />

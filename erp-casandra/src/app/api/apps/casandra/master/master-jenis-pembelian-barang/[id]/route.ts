@@ -6,7 +6,7 @@ import { prisma } from '../../../../../../../libs/prisma'
 // GET - Get single kadar by ID
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const kadar = await prisma.MasterPurchaseType.findUnique({
+    const kadar = await prisma.masterPurchaseType.findUnique({
       where: { id: params.id }
     })
 
@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     }
 
     // Check if code already exists (excluding current item)
-    const existingKadar = await prisma.MasterPurchaseType.findFirst({
+    const existingKadar = await prisma.masterPurchaseType.findFirst({
       where: {
         code,
         id: { not: params.id }
@@ -45,12 +45,11 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     }
 
     // Update kadar
-    const updatedKadar = await prisma.MasterPurchaseType.update({
+    const updatedKadar = await prisma.masterPurchaseType.update({
       where: { id: params.id },
       data: {
         code,
-        rate,
-        price: parseFloat(price)
+        name
       }
     })
 
@@ -70,7 +69,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     // Check if kadar exists
-    const existingKadar = await prisma.MasterPurchaseType.findUnique({
+    const existingKadar = await prisma.masterPurchaseType.findUnique({
       where: { id: params.id }
     })
 
@@ -90,7 +89,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     }
 
     // Delete kadar
-    await prisma.MasterPurchaseType.delete({
+    await prisma.masterPurchaseType.delete({
       where: { id: params.id }
     })
 

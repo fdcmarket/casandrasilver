@@ -13,10 +13,11 @@ import {
   ListItemSecondaryAction,
   Button,
   Divider,
-  Chip
+  Chip,
+  Alert
 } from '@mui/material'
 import { useEffect, useState, useRef } from 'react'
-import { QrCodeScanner, CheckCircle, Cancel, Refresh, ShoppingCart } from '@mui/icons-material'
+import { QrCodeScanner, CheckCircle, Cancel } from '@mui/icons-material'
 import { useSession } from 'next-auth/react'
 
 // Import html5-qrcode dengan benar
@@ -53,6 +54,7 @@ export default function BarcodeCheckDrawer({
   const [scanning, setScanning] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
+  const [scanMessage, setScanMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   
   const scannerRef = useRef<Html5QrcodeScanner | null>(null)
   const scannerContainerRef = useRef<HTMLDivElement>(null)
@@ -82,21 +84,36 @@ export default function BarcodeCheckDrawer({
   }
 
   useEffect(() => {
-    if (open) fetchItems()
+    if (open) {
+      fetchItems()
+    } else {
+      // Cleanup ketika drawer ditutup
+      stopScanner()
+    }
   }, [open])
 
   // === Start QR Scanner ===
-  const startScanner = () => {
+  const startScanner = async () => {
     if (!scannerContainerRef.current) return
     
     setCameraError(null)
+    setScanMessage(null)
     
     try {
       // Clean up previous scanner
       if (scannerRef.current) {
-        scannerRef.current.clear().catch(console.error)
+        await scannerRef.current.clear()
         scannerRef.current = null
       }
+
+      // Pastikan elemen untuk scanner ada
+      const qrReaderElement = document.getElementById('qr-reader')
+      if (!qrReaderElement) {
+        throw new Error('Scanner container not found')
+      }
+
+      // Kosongkan elemen scanner sebelumnya
+      qrReaderElement.innerHTML = ''
 
       scannerRef.current = new Html5QrcodeScanner(
         'qr-reader',
@@ -106,45 +123,51 @@ export default function BarcodeCheckDrawer({
             height: 250,
           },
           fps: 5,
-          // Hapus supportedScanTypes untuk simplification
+          aspectRatio: 1.0,
         },
         false // verbose mode off
       )
 
-      scannerRef.current.render(
+      await scannerRef.current.render(
         (decodedText) => {
           // Berhasil scan
           handleScanResult(decodedText)
-          stopScanner()
         },
         (error) => {
           // Error handling (biasanya untuk debugging)
-          // Bukan error yang critical, jadi tidak perlu ditampilkan ke user
-          console.log('Scan error (biasanya karena tidak ada QR code):', error)
+          console.log('Scan error:', error)
         }
       )
+      
+      setScanning(true)
     } catch (err) {
       console.error('Error starting scanner:', err)
       setCameraError('Tidak dapat mengakses kamera. Pastikan izin kamera sudah diberikan.')
+      setScanning(false)
     }
   }
 
   // === Stop QR Scanner ===
-  const stopScanner = () => {
+  const stopScanner = async () => {
     if (scannerRef.current) {
-      scannerRef.current.clear().catch(console.error)
+      try {
+        await scannerRef.current.clear()
+      } catch (err) {
+        console.error('Error stopping scanner:', err)
+      }
       scannerRef.current = null
     }
     setScanning(false)
+    setScanMessage(null)
   }
 
-  // === Handle scan result ===
+  // === Handle scan result - HANYA terima barcode yang ada di daftar ===
   const handleScanResult = (barcode: string) => {
-    // Cek apakah barcode sudah ada di list
+    // Cek apakah barcode ada di daftar items
     const existingItem = items.find((i) => i.barcode === barcode)
     
     if (existingItem) {
-      // Jika sudah ada, tandai sebagai TIDAK HILANG (isMissing=false)
+      // Jika ada di daftar, tandai sebagai TIDAK HILANG (isMissing=false)
       setItems(prev => 
         prev.map(item => 
           item.barcode === barcode 
@@ -152,35 +175,38 @@ export default function BarcodeCheckDrawer({
             : item
         )
       )
-      alert(`Barcode ${barcode} berhasil di-scan dan ditandai sebagai ADA`)
+      
+      // Tampilkan pesan sukses
+      setScanMessage({
+        type: 'success',
+        text: `✓ ${barcode} - Berhasil ditandai sebagai ADA`
+      })
+      
+      // Hapus pesan setelah 2 detik
+      setTimeout(() => setScanMessage(null), 2000)
+      
     } else {
-      // Jika belum ada, tambahkan item baru dengan status TIDAK HILANG
-      const newItem: BarcodeItem = {
-        id: `manual-${Date.now()}`,
-        barcode: barcode,
-        model: '',
-        note: '',
-        quantity: 1,
-        status: 'stok',
-        isMissing: false, // Langsung set sebagai tidak hilang karena di-scan
-        isSold: false,
-        isStockOut: false
-      }
-      setItems(prev => [...prev, newItem])
-      alert(`Barcode ${barcode} berhasil di-scan dan ditambahkan`)
+      // Jika TIDAK ada di daftar, tampilkan pesan error
+      setScanMessage({
+        type: 'error', 
+        text: `✗ ${barcode} - Tidak ditemukan dalam daftar`
+      })
+      
+      // Hapus pesan setelah 3 detik
+      setTimeout(() => setScanMessage(null), 3000)
     }
   }
 
   // === Toggle scanner ===
-  const handleToggleScan = () => {
+  const handleToggleScan = async () => {
     if (scanning) {
-      stopScanner()
+      await stopScanner()
     } else {
       setScanning(true)
-      // Delay sedikit untuk memastikan DOM sudah ready
+      // Beri waktu untuk state update dan DOM render
       setTimeout(() => {
         startScanner()
-      }, 100)
+      }, 300)
     }
   }
 
@@ -193,15 +219,15 @@ export default function BarcodeCheckDrawer({
     }
   }, [])
 
-  // === Handle input manual (Enter) ===
+  // === Handle input manual (Enter) - HANYA terima yang ada di daftar ===
   const handleManualInput = () => {
     if (!search.trim()) return
     
-    // Cek apakah barcode sudah ada di list
+    // Cek apakah barcode ada di daftar items
     const existingItem = items.find((i) => i.barcode === search.trim())
     
     if (existingItem) {
-      // Jika sudah ada, tandai sebagai TIDAK HILANG (isMissing=false)
+      // Jika ada di daftar, tandai sebagai TIDAK HILANG (isMissing=false)
       setItems(prev => 
         prev.map(item => 
           item.barcode === search.trim()
@@ -209,25 +235,23 @@ export default function BarcodeCheckDrawer({
             : item
         )
       )
-      alert(`Barcode ${search.trim()} berhasil di-input dan ditandai sebagai ADA`)
+      
+      // Tampilkan pesan sukses
+      setScanMessage({
+        type: 'success',
+        text: `✓ ${search.trim()} - Berhasil ditandai sebagai ADA`
+      })
     } else {
-      // Jika belum ada, tambahkan item baru dengan status TIDAK HILANG
-      const newItem: BarcodeItem = {
-        id: `manual-${Date.now()}`,
-        barcode: search.trim(),
-        model: '',
-        note: '',
-        quantity: 1,
-        status: 'stok',
-        isMissing: false, // Langsung set sebagai tidak hilang karena di-input
-        isSold: false,
-        isStockOut: false
-      }
-      setItems(prev => [...prev, newItem])
-      alert(`Barcode ${search.trim()} berhasil di-input dan ditambahkan`)
+      // Jika TIDAK ada di daftar, tampilkan pesan error
+      setScanMessage({
+        type: 'error',
+        text: `✗ ${search.trim()} - Tidak ditemukan dalam daftar`
+      })
     }
     
-    setSearch('') // Clear input setelah berhasil
+    setSearch('') // Clear input
+    // Hapus pesan setelah 3 detik
+    setTimeout(() => setScanMessage(null), 3000)
   }
 
   // === Ubah status barang ===
@@ -326,9 +350,21 @@ export default function BarcodeCheckDrawer({
           startIcon={<QrCodeScanner />}
           sx={{ mb: 2 }}
           onClick={handleToggleScan}
+          disabled={loading}
         >
           {scanning ? 'Tutup Kamera' : 'Scan Barcode via Kamera'}
         </Button>
+
+        {/* Pesan hasil scan */}
+        {scanMessage && (
+          <Alert 
+            severity={scanMessage.type} 
+            sx={{ mb: 2 }}
+            onClose={() => setScanMessage(null)}
+          >
+            {scanMessage.text}
+          </Alert>
+        )}
 
         {/* Scanner kamera */}
         {scanning && (
@@ -338,6 +374,7 @@ export default function BarcodeCheckDrawer({
                 sx={{ 
                   height: 300, 
                   display: 'flex', 
+                  flexDirection: 'column',
                   alignItems: 'center', 
                   justifyContent: 'center',
                   bgcolor: 'grey.100',
@@ -346,13 +383,12 @@ export default function BarcodeCheckDrawer({
                   textAlign: 'center'
                 }}
               >
-                <Typography color="error" variant="body2">
+                <Typography color="error" variant="body2" gutterBottom>
                   {cameraError}
                 </Typography>
                 <Button 
                   variant="outlined" 
                   size="small" 
-                  sx={{ mt: 1 }}
                   onClick={startScanner}
                 >
                   Coba Lagi
@@ -360,7 +396,6 @@ export default function BarcodeCheckDrawer({
               </Box>
             ) : (
               <Box 
-                ref={scannerContainerRef}
                 sx={{ 
                   height: 300, 
                   overflow: 'hidden', 
@@ -372,7 +407,16 @@ export default function BarcodeCheckDrawer({
                   position: 'relative'
                 }}
               >
-                <div id="qr-reader" style={{ width: '100%', height: '100%' }}></div>
+                {/* Container untuk scanner - HARUS ada */}
+                <div 
+                  id="qr-reader" 
+                  ref={scannerContainerRef}
+                  style={{ 
+                    width: '100%', 
+                    height: '100%',
+                    minHeight: '300px'
+                  }}
+                ></div>
                 
                 {/* Overlay instructions */}
                 <Box 
@@ -385,6 +429,7 @@ export default function BarcodeCheckDrawer({
                     color: 'white',
                     background: 'rgba(0,0,0,0.5)',
                     p: 1,
+                    zIndex: 10
                   }}
                 >
                   <Typography variant="caption">
@@ -403,7 +448,8 @@ export default function BarcodeCheckDrawer({
                     height: 250,
                     border: '2px solid #00ff00',
                     borderRadius: 2,
-                    pointerEvents: 'none'
+                    pointerEvents: 'none',
+                    zIndex: 5
                   }}
                 />
               </Box>

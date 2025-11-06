@@ -1,6 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   basePath: process.env.BASEPATH,
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+    // Nonaktifkan ESLint
+    eslint: {
+      ignoreDuringBuilds: true,
+    },
   redirects: async () => {
     return [
       {

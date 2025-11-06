@@ -60,8 +60,11 @@ const data: DataType[] = [
     avatarIcon: 'tabler-credit-card'
   }
 ]
+interface EarningReportsProps {
+  data?: any[] // Ganti any dengan tipe yang lebih spesifik
+}
 
-const EarningReports = () => {
+const EarningReports = ({data = []}: EarningReportsProps) => {
   // Vars
   const primaryColorWithOpacity = 'var(--mui-palette-primary-lightOpacity)'
 

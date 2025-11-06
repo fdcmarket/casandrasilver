@@ -6,7 +6,7 @@ import { prisma } from '../../../../../../../libs/prisma'
 // GET - Get single JenisInputBarang by ID
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const JenisInputBarang = await prisma.MasterItemInputType.findUnique({
+    const JenisInputBarang = await prisma.masterItemInputType.findUnique({
       where: { id: params.id }
     })
 
@@ -110,15 +110,19 @@ export async function PUT(
   }
 }
 
-
 // DELETE - Delete JenisInputBarang
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     // Check if JenisInputBarang exists
-    const existingJenisInputBarang = await prisma.MasterItemInputType.findUnique({
+    const existingJenisInputBarang = await prisma.masterItemInputType.findUnique({
       where: { id: params.id },
       include: {
-        stockInboundDetails: true
+        StockInbound: { // ← DIPERBAKI: sesuai dengan nama di schema
+          take: 1 // Hanya ambil 1 untuk cek apakah ada relasi
+        },
+        StockInboundDetail: { // ← DIPERBAKI: sesuai dengan nama di schema
+          take: 1 // Hanya ambil 1 untuk cek apakah ada relasi
+        }
       }
     })
 
@@ -126,25 +130,25 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
       return NextResponse.json({ success: false, error: 'Data JenisInputBarang tidak ditemukan' }, { status: 404 })
     }
 
-    // Check if JenisInputBarang is used in items
-    if (existingJenisInputBarang.items.length > 0 || existingJenisInputBarang.stockItems.length > 0) {
+    // Check if JenisInputBarang is used in StockInbound atau StockInboundDetail
+    if (existingJenisInputBarang.StockInbound.length > 0 || existingJenisInputBarang.StockInboundDetail.length > 0) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Tidak dapat menghapus JenisInputBarang karena sudah digunakan dalam data item atau stok'
+          error: 'Tidak dapat menghapus Jenis Input Barang karena sudah digunakan dalam data inbound atau detail inbound'
         },
         { status: 400 }
       )
     }
 
     // Delete JenisInputBarang
-    await prisma.MasterItemInputType.delete({
+    await prisma.masterItemInputType.delete({
       where: { id: params.id }
     })
 
     return NextResponse.json({
       success: true,
-      message: 'Data JenisInputBarang berhasil dihapus'
+      message: 'Data Jenis Input Barang berhasil dihapus'
     })
   } catch (error) {
     console.error('Error deleting Masterjenis input barang:', error)

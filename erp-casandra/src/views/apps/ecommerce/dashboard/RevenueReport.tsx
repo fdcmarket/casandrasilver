@@ -36,8 +36,10 @@ const lineSeries = [
   { name: 'Last Month', data: [20, 10, 30, 16, 24, 5, 30, 23, 28, 5, 30] },
   { name: 'This Month', data: [50, 40, 60, 46, 54, 35, 70, 53, 58, 35, 60] }
 ]
-
-const RevenueReport = () => {
+interface RevenueReportProps {
+  data?: any[] // Ganti any dengan tipe yang lebih spesifik
+}
+const RevenueReport = ({data = []}:RevenueReportProps) => {
   // States
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 

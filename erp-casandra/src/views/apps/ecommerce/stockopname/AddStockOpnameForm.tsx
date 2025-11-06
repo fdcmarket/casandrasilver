@@ -46,7 +46,11 @@ type StockOpnameForm = {
   description: string
 }
 
-const AddStockOpnameForm = () => {
+interface AddStockOpnameFormProps {
+  opnameId: string
+}
+
+const AddStockOpnameForm = ({ opnameId }: AddStockOpnameFormProps) =>  {
   const { data: session } = useSession()
   const userEmail = session?.user?.email
   const router = useRouter()

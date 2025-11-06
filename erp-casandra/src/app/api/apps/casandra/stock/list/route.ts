@@ -123,7 +123,7 @@ export async function GET(request: NextRequest) {
       { 
         success: false, 
         error: 'Internal server error',
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        //details: process.env.NODE_ENV === 'development' ? error.message : undefined
       },
       { status: 500 }
     )

@@ -12,8 +12,10 @@ import type { ApexOptions } from 'apexcharts'
 
 // Styled Component Imports
 const AppReactApexCharts = dynamic(() => import('@/libs/styles/AppReactApexCharts'))
-
-const RadialBarChart = () => {
+interface RadialBarChartProps {
+  data?: any[] 
+}
+const RadialBarChart = ({data=[]}:RadialBarChartProps) => {
   // Vars
   const options: ApexOptions = {
     chart: {

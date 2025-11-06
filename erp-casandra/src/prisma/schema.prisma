@@ -444,10 +444,11 @@ model Customer {
   updated_at DateTime?
   deleted_at DateTime?
 
-  type       MasterCustomerType? @relation(fields: [typeId], references: [id])
-  sales      Sale[]
-  orders     Order[]
-  Receivable Receivable[]
+  type               MasterCustomerType?  @relation(fields: [typeId], references: [id])
+  sales              Sale[]
+  orders             Order[]
+  Receivable         Receivable[]
+  ServiceTransaction ServiceTransaction[]
 
   @@map("customers")
 }
@@ -974,6 +975,7 @@ model ServiceTransaction {
   created_at DateTime  @default(now())
   updated_at DateTime?
   deleted_at DateTime?
+  customer   Customer? @relation(fields: [customer_id], references: [id])
 
   @@map("service_transactions")
 }

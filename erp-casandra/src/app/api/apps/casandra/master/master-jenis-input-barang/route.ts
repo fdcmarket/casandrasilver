@@ -28,10 +28,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Get total count
-    const totalCount = await prisma.MasterItemInputType.count({ where: whereClause })
+    const totalCount = await prisma.masterItemInputType.count({ where: whereClause })
 
     // Get data
-    const data = await prisma.MasterItemInputType.findMany({
+    const data = await prisma.masterItemInputType.findMany({
       where: whereClause,
       orderBy: { [sortBy]: sortOrder },
       skip,
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
 
     // // Check if code already exists
-    // const existingKadar = await prisma.MasterItemInputType.findUnique({
+    // const existingKadar = await prisma.masterItemInputType.findUnique({
     //   where: { code }
     // })
 
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     // }
 
     // Create new kadar
-    const newJenisBarang = await prisma.MasterItemInputType.create({
+    const newJenisBarang = await prisma.masterItemInputType.create({
       data: {
         code,
         name,
