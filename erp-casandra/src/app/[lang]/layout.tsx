@@ -21,6 +21,8 @@ import '@/app/globals.css'
 
 // Generated Icon CSS Imports
 import '@assets/iconify-icons/generated-icons.css'
+// app/layout.tsx (atau _document.tsx jika pakai pages/)
+import Script from "next/script"
 
 export const metadata = {
   title: 'Casandra Silver',
@@ -34,11 +36,26 @@ const RootLayout = ({ children, params }: ChildrenType & { params: { lang: Local
   const direction = i18n.langDirection[params.lang]
 
   return (
-    <TranslationWrapper headersList={headersList} lang={params.lang}>
+
+
+<TranslationWrapper headersList={headersList} lang={params.lang}>
       <html id='__next' lang={params.lang} dir={direction}>
+      <head>
+          {/* ✅ Tambahkan di dalam <head> agar dimuat sebelum komponen client */}
+          <Script
+            src="http://localhost:9100/BrowserPrint-3.0.216.min.js"
+            strategy="beforeInteractive"
+          />
+        </head>
         <body className='flex is-full min-bs-full flex-auto flex-col'>{children}</body>
       </html>
     </TranslationWrapper>
+
+
+
+    
+
+    
   )
 }
 

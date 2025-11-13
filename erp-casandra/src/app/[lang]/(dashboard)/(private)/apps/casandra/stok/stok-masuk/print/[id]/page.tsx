@@ -24,6 +24,9 @@ import {
   CardContent
 } from '@mui/material'
 
+import jsPDF from 'jspdf'
+import QRCode from 'qrcode'
+
 // Types
 type StockInboundDetail = {
   id: string
@@ -72,34 +75,105 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
     severity: 'success' as 'success' | 'error' | 'info' | 'warning'
   })
 
-  // Simulasi Zebra Browser Print (karena library asli mungkin tidak tersedia)
   const zebraPrint = {
-    // Mock function untuk get printers
     getPrinters: async (): Promise<PrinterInfo[]> => {
-      // Simulasi delay network
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // Return mock printers
-      return [
-        { name: 'ZDesigner GC420t', connection: 'USB' },
-        { name: 'ZD230', connection: 'Bluetooth' },
-        { name: 'ZT410', connection: 'Network' }
-      ]
+      return new Promise((resolve, reject) => {
+        if (!window.BrowserPrint) {
+          reject(new Error("BrowserPrint belum dimuat"))
+          return
+        }
+        window.BrowserPrint.getLocalDevices(
+          (printers) => {
+            const printerList = printers.map(p => ({
+              name: p.name,
+              connection: p.connection
+            }))
+            resolve(printerList)
+          },
+          (error) => {
+            reject(error)
+          },
+          'printer'
+        )
+      })
     },
-    
-    // Mock function untuk set printer
+  
     setPrinter: async (printerName: string): Promise<void> => {
-      await new Promise(resolve => setTimeout(resolve, 500))
-      console.log(`Connected to printer: ${printerName}`)
+      return new Promise((resolve, reject) => {
+        if (!window.BrowserPrint) {
+          reject(new Error("BrowserPrint belum dimuat"))
+          return
+        }
+  
+        window.BrowserPrint.getLocalDevices((printers) => {
+          const printer = printers.find(p => p.name === printerName)
+          if (!printer) {
+            reject(new Error(`Printer ${printerName} tidak ditemukan`))
+            return
+          }
+  
+          // Simpan printer ke global agar bisa dipakai nanti
+          window.selectedPrinter = printer
+          console.log(`✅ Printer aktif: ${printer.name}`)
+          resolve()
+        }, reject, 'printer')
+      })
     },
-    
-    // Mock function untuk print
+  
     print: async (zpl: string): Promise<void> => {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      console.log('Printing ZPL:', zpl)
-      // Simulasi print success
+      return new Promise((resolve, reject) => {
+        if (!window.BrowserPrint) {
+          reject(new Error("BrowserPrint belum dimuat"))
+          return
+        }
+  
+        // Ambil printer aktif dari global
+        const printer = window.selectedPrinter
+        if (!printer) {
+          reject(new Error("Belum ada printer yang dipilih"))
+          return
+        }
+  
+        console.log(`🖨️ Mengirim ZPL ke ${printer.name} ...`)
+        printer.send(zpl, () => {
+          console.log("✅ Print berhasil dikirim ke printer")
+          resolve()
+        }, (err) => {
+          console.error("❌ Gagal kirim ke printer:", err)
+          reject(err)
+        })
+      })
     }
   }
+  
+
+  useEffect(() => {
+    // Load BrowserPrint JS dari public/zebra
+    const script = document.createElement('script')
+    script.src = '/zebra/BrowserPrint-3.1.250.min.js'
+    script.async = true
+    script.onload = () => console.log('BrowserPrint loaded')
+    script.onerror = () => console.error('Gagal load BrowserPrint')
+    document.body.appendChild(script)
+  
+    return () => {
+      document.body.removeChild(script)
+    }
+  }, [])
+
+  useEffect(() => {
+    // Load BrowserPrint JS dari public/zebra
+    const script = document.createElement('script')
+    script.src = '/zebra/BrowserPrint-Zebra-1.1.250.min.js'
+    script.async = true
+    script.onload = () => console.log('BrowserPrint loaded')
+    script.onerror = () => console.error('Gagal load BrowserPrint')
+    document.body.appendChild(script)
+  
+    return () => {
+      document.body.removeChild(script)
+    }
+  }, [])
 
   useEffect(() => {
     const fetchData = async () => {
@@ -206,101 +280,207 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
     }
   }
 
-  // Generate ZPL code untuk QR Code label
+  const generateJewelryLabels = async (inboundId) => {
+    const res = await fetch(
+      `http://localhost:3000/api/apps/casandra/stock-inbound/${inboundId}/detail`
+    );
+    const json = await res.json();
+  
+    if (!json.success || !json.data?.details?.length) {
+      throw new Error("Data tidak ditemukan");
+    }
+  
+    const details = json.data.details;
+    const doc = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: [80, 24], // total ukuran kertas label YUPO
+    });
+  
+    // Fungsi menggambar satu sisi label 24x24 mm
+    const makeLabelSide = async (data, offsetX) => {
+      if (!data) return;
+  
+      const qrDataUrl = await QRCode.toDataURL(data.barcode, {
+        width: 48,
+        margin: 0,
+        color: { dark: "#000000", light: "#FFFFFF" },
+      });
+  
+      // QR Code di pojok kiri atas (8mm)
+      doc.addImage(qrDataUrl, "PNG", offsetX + 2, 3, 8, 8);
+  
+      // Teks di kanan QR
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(5.5);
+      doc.text(data.itemCode || "-", offsetX + 12, 6);
+  
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(5.5);
+      doc.text(`Rp${Number(data.price).toLocaleString("id-ID")}`, offsetX + 12, 10);
+  
+      // Barcode bawah kiri
+      doc.setFontSize(5);
+      doc.text(`Brt: ${data.weight}g`, offsetX + 2, 20);
+      doc.text(`${data.barcode} - ${data.code}`, offsetX + 2, 22);
+    };
+  
+    // Loop semua item (tiap item = 1 baris label)
+    for (let i = 0; i < details.length; i++) {
+      const d = details[i];
+      const data = {
+        itemCode: d.stockItem?.code || "-",
+        barcode: d.barcode,
+        weight: d.weight,
+        price: d.price,
+        code: json.data.itemInputType?.code || "-",
+      };
+  
+      // Label kiri (awal 0mm)
+      await makeLabelSide(data, 0);
+      i++
+      const d2 = details[i];
+      const data2 = {
+        itemCode: d2.stockItem?.code || "-",
+        barcode: d2.barcode,
+        weight: d2.weight,
+        price: d2.price,
+        code: json.data.itemInputType?.code || "-",
+      };
+      // Label kanan (mulai 56mm: 24 kiri + 32 kosong tengah)
+      await makeLabelSide(data2, 56);
+  
+      // Garis bantu tengah (area kosong 32mm)
+      doc.setDrawColor(220);
+      doc.setLineWidth(0.2);
+      doc.line(24, 0, 24, 24); // batas kiri area kosong
+      doc.line(56, 0, 56, 24); // batas kanan area kosong
+  
+      // Tambah halaman baru kalau masih ada label berikutnya
+      if (i + 1 < details.length) {
+        doc.addPage([80, 24], "landscape");
+      }
+    }
+  
+    doc.save(`${json.data.code}-yupo-label-folded.pdf`);
+  };
+  
   const generateZPL = (detail: StockInboundDetail): string => {
-    const isCucian = data?.itemInputType.code.toUpperCase() === 'CC'
     const berat = detail.weight || detail.stockItem.berat || '0'
-    const itemCode = detail.stockItem.code
+    const itemCode = detail.stockItem.code || '-'
     const barcode = detail.barcode || 'NOCODE'
-
-    // Zebra ZPL code untuk label 80mm x 24mm dengan QR Code
+    const jenis = data?.itemInputType?.code || '-'
+    const harga = `Rp${Number(detail.price || 0).toLocaleString('id-ID')}`
+  
+    // fungsi untuk render satu sisi label
+    const sideLabel = (offsetX: number) => `
+  ^FO${offsetX + 10},10^BQN,2,3^FDQA,${barcode}^FS
+  ^CF0,20
+  ^FO${offsetX + 90},15^FD${itemCode}^FS
+  ^CF0,18
+  ^FO${offsetX + 90},45^FD${harga}^FS
+  ^CF0,16
+  ^FO${offsetX + 10},200^FDBrt:${berat}g^FS
+  ^CF0,14
+  ^FO${offsetX + 10},220^FD${barcode} - ${jenis}^FS
+  `
+  
     const zpl = `^XA
-^PW800
-^LL240
-^LS0
-^CF0,20
-
-^FO30,30^BQN,2,6^FDQA,${barcode}^FS
-^FO30,180^A0N,15,15^FD${barcode}^FS
-^FO350,30^A0N,20,20^FD${itemCode}^FS
-^FO350,60^A0N,15,15^FD${berat} gram^FS
-${isCucian ? '^FO350,90^A0N,15,15^FDBS^FS' : ''}
-^FO350,${isCucian ? 120 : 90}^A0N,12,12^FD${data?.itemInputType.name || ''}^FS
-
-^XZ`
-
+  ^PW800
+  ^LL240
+  ^LS0
+  ^MD3              // 🔹 Sedikit lebih terang (0=terang, 30=gelap)
+  ^PR3,3            // 🔹 Kecepatan print sedang (3 = smooth)
+  ^LH0,0
+  
+  ${sideLabel(0)}     // sisi kiri (0–240 dots)
+  ${sideLabel(560)}   // sisi kanan (240 + 320 kosong = 560 dots mulai)
+  ^XZ`
+  
     return zpl
   }
+  
+  
+  
 
-  // Print menggunakan Zebra Browser Print
-  const printWithZebra = async () => {
-    if (!data) {
-      setSnackbar({
-        open: true,
-        message: 'Data belum dimuat',
-        severity: 'error'
-      })
-      return
-    }
 
-    // Pastikan terkoneksi ke printer
-    if (connectionStatus !== 'connected') {
-      const connected = await connectToPrinter(selectedPrinter)
-      if (!connected) {
-        return
-      }
-    }
 
-    setPrinting(true)
-    try {
-      const detailsToPrint = detailId
-        ? data.details.filter((d) => d.id === detailId)
-        : data.details
-
-      let successCount = 0
-      const totalLabels = detailsToPrint.length * copies
-
-      // Print semua label dengan copies
-      for (const detail of detailsToPrint) {
-        const zpl = generateZPL(detail)
-        
-        for (let i = 0; i < copies; i++) {
-          try {
-            await zebraPrint.print(zpl)
-            successCount++
-            
-            // Delay kecil antara print
-            if (i < copies - 1) {
-              await new Promise(resolve => setTimeout(resolve, 300))
-            }
-          } catch (error) {
-            console.error(`Error printing copy ${i + 1} for ${detail.stockItem.code}:`, error)
-          }
-        }
-        
-        // Delay antara item yang berbeda
-        await new Promise(resolve => setTimeout(resolve, 200))
-      }
-
-      setSnackbar({
-        open: true,
-        message: `Berhasil print ${successCount} dari ${totalLabels} label`,
-        severity: successCount === totalLabels ? 'success' : 'warning'
-      })
-
-      setPrintDialogOpen(false)
-    } catch (error) {
-      console.error('Error printing:', error)
-      setSnackbar({
-        open: true,
-        message: 'Gagal print ke printer',
-        severity: 'error'
-      })
-    } finally {
-      setPrinting(false)
-    }
+// === Print dengan Zebra Browser Print (mengikuti generateZPL di atas) ===
+const printWithZebra = async () => {
+  if (!data) {
+    setSnackbar({
+      open: true,
+      message: 'Data belum dimuat',
+      severity: 'error'
+    })
+    return
   }
 
+  // Pastikan printer sudah terkoneksi
+  if (connectionStatus !== 'connected') {
+    const connected = await connectToPrinter(selectedPrinter)
+    if (!connected) return
+  }
+
+  setPrinting(true)
+  try {
+    const detailsToPrint = detailId
+      ? data.details.filter(d => d.id === detailId)
+      : data.details
+
+    let successCount = 0
+    const totalLabels = Math.ceil(detailsToPrint.length / 2) * copies
+
+    // Print berpasangan, tiap label berisi dua item (kiri & kanan)
+    for (let i = 0; i < detailsToPrint.length; i += 2) {
+      const d1 = detailsToPrint[i]
+      const d2 = detailsToPrint[i + 1]
+
+      // Sisi kiri
+      const zpl1 = generateZPL(d1)
+
+      // Jika ada sisi kanan, gabungkan jadi satu layout (dua item di satu label)
+      let combinedZPL = zpl1
+      if (d2) {
+        const zpl2 = generateZPL(d2)
+        // ambil isi tengahnya tanpa header/footer ^XA/^XZ
+        const inner = zpl2.replace(/^([\s\S]*?\^LS0)/, '').replace(/\^XZ[\s\S]*$/, '')
+        combinedZPL = zpl1.replace(/\^XZ$/, '') + inner + '^XZ'
+      }
+
+      for (let j = 0; j < copies; j++) {
+        try {
+          await zebraPrint.print(combinedZPL)
+          successCount++
+          await new Promise(r => setTimeout(r, 200))
+        } catch (err) {
+          console.error(`Error printing copy ${j + 1}`, err)
+        }
+      }
+
+      await new Promise(r => setTimeout(r, 300))
+    }
+
+    setSnackbar({
+      open: true,
+      message: `Berhasil print ${successCount} dari ${totalLabels} label`,
+      severity: successCount === totalLabels ? 'success' : 'warning'
+    })
+    setPrintDialogOpen(false)
+  } catch (error) {
+    console.error('Error printing:', error)
+    setSnackbar({
+      open: true,
+      message: 'Gagal print ke printer',
+      severity: 'error'
+    })
+  } finally {
+    setPrinting(false)
+  }
+}
+
+
+  
   // Test print single label
   const testPrint = async () => {
     if (!data || data.details.length === 0) return
@@ -538,6 +718,15 @@ ${isCucian ? '^FO350,90^A0N,15,15^FDBS^FS' : ''}
             disabled={printing}
           >
             Download ZPL File
+          </Button>
+
+          <Button 
+            variant="outlined" 
+            color="secondary"
+            onClick={generateJewelryLabels.bind(null, params.id)}
+            disabled={printing}
+          >
+            Generate PDF
           </Button>
           
           <Button variant="outlined" onClick={() => window.history.back()}>
