@@ -374,27 +374,27 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
   
     // fungsi untuk render satu sisi label
     const sideLabel = (offsetX: number) => `
-  ^FO${offsetX + 10},10^BQN,2,3^FDQA,${barcode}^FS
-  ^CF0,20
-  ^FO${offsetX + 90},15^FD${itemCode}^FS
-  ^CF0,18
+  ^FO${offsetX + 10},0^BQN,4,3^FDQA,${barcode}^FS
+  ^CF0,15
+  ^FO${offsetX + 90},20^FD${itemCode}^FS
+  ^CF0,15
   ^FO${offsetX + 90},45^FD${harga}^FS
   ^CF0,16
-  ^FO${offsetX + 10},200^FDBrt:${berat}g^FS
+  ^FO${offsetX + 10},120^FDBrt:${berat}g^FS
   ^CF0,14
-  ^FO${offsetX + 10},220^FD${barcode} - ${jenis}^FS
+  ^FO${offsetX + 10},140^FD${barcode} - ${jenis}^FS
   `
   
     const zpl = `^XA
-  ^PW800
-  ^LL240
+  ^PW639     
+  ^LL250
   ^LS0
-  ^MD3              // 🔹 Sedikit lebih terang (0=terang, 30=gelap)
-  ^PR3,3            // 🔹 Kecepatan print sedang (3 = smooth)
+  ^MD0
+  ^PR6,3
   ^LH0,0
   
-  ${sideLabel(0)}     // sisi kiri (0–240 dots)
-  ${sideLabel(560)}   // sisi kanan (240 + 320 kosong = 560 dots mulai)
+  ${sideLabel(0)}     
+  ${sideLabel(460)} 
   ^XZ`
   
     return zpl
