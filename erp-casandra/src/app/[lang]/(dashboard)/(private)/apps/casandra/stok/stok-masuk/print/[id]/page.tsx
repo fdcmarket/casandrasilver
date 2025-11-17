@@ -282,7 +282,7 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
 
   const generateJewelryLabels = async (inboundId) => {
     const res = await fetch(
-      `http://localhost:3000/api/apps/casandra/stock-inbound/${inboundId}/detail`
+      `/api/apps/casandra/stock-inbound/${inboundId}/detail`
     );
     const json = await res.json();
   
@@ -291,41 +291,51 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
     }
   
     const details = json.data.details;
+  
     const doc = new jsPDF({
       orientation: "landscape",
       unit: "mm",
-      format: [80, 24], // total ukuran kertas label YUPO
+      format: [80, 24],   // sesuai YUPO label
     });
   
-    // Fungsi menggambar satu sisi label 24x24 mm
+    // ---- PARAMETER MENYERUPAI ZPL ----
+    const qrSize = 10;        // QR mirip ukuran ^BQN,4,3
+    const fontBig = 4;        // CF0,15
+    const fontMid = 4;        // CF0,16
+    const fontSmall = 5;      // CF0,14
+  
+    // Fungsi menggambar 1 sisi label
     const makeLabelSide = async (data, offsetX) => {
       if (!data) return;
   
-      const qrDataUrl = await QRCode.toDataURL(data.barcode, {
-        width: 48,
-        margin: 0,
-        color: { dark: "#000000", light: "#FFFFFF" },
+      const qrDataUrl = await QRCode.toDataURL("QA," + data.barcode, {
+        width: 200,
+        margin: 0
       });
   
-      // QR Code di pojok kiri atas (8mm)
-      doc.addImage(qrDataUrl, "PNG", offsetX + 2, 3, 8, 8);
+      // QR EXACT mirip ^FO10,0
+      doc.addImage(qrDataUrl, "PNG", offsetX + 2, 2, qrSize, qrSize);
   
-      // Teks di kanan QR
+      // STOCK CODE — posisi mirip ^FO90,20
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(5.5);
-      doc.text(data.itemCode || "-", offsetX + 12, 6);
+      doc.setFontSize(fontBig);
+      doc.text(data.itemCode || "-", offsetX + 14, 6);
   
+      // HARGA — posisi mirip FO90,45
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(5.5);
-      doc.text(`Rp${Number(data.price).toLocaleString("id-ID")}`, offsetX + 12, 10);
+      doc.setFontSize(fontBig);
+      doc.text(`Rp${Number(data.price).toLocaleString("id-ID")}`, offsetX + 14, 10);
   
-      // Barcode bawah kiri
-      doc.setFontSize(5);
-      doc.text(`Brt: ${data.weight}g`, offsetX + 2, 20);
-      doc.text(`${data.barcode} - ${data.code}`, offsetX + 2, 22);
+      // BRT — posisi mirip FO10,120
+      doc.setFontSize(fontMid);
+      doc.text(`Brt:${data.weight}g`, offsetX + 2, 18);
+  
+      // BARCODE + TIPE — posisi mirip FO10,140
+      doc.setFontSize(fontSmall);
+      doc.text(`${data.barcode} - ${data.code}`, offsetX + 2, 21);
     };
   
-    // Loop semua item (tiap item = 1 baris label)
+    // ---- LOOP LABEL ----
     for (let i = 0; i < details.length; i++) {
       const d = details[i];
       const data = {
@@ -336,27 +346,31 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
         code: json.data.itemInputType?.code || "-",
       };
   
-      // Label kiri (awal 0mm)
+      // SISI KIRI
       await makeLabelSide(data, 0);
-      i++
+  
+      // AMBIL ITEM BERIKUTNYA UNTUK SISI KANAN
+      i++;
       const d2 = details[i];
-      const data2 = {
-        itemCode: d2.stockItem?.code || "-",
-        barcode: d2.barcode,
-        weight: d2.weight,
-        price: d2.price,
-        code: json.data.itemInputType?.code || "-",
-      };
-      // Label kanan (mulai 56mm: 24 kiri + 32 kosong tengah)
+      const data2 = d2
+        ? {
+            itemCode: d2.stockItem?.code || "-",
+            barcode: d2.barcode,
+            weight: d2.weight,
+            price: d2.price,
+            code: json.data.itemInputType?.code || "-",
+          }
+        : null;
+  
+      // SISI KANAN — offset mirip 470/639 * 80mm → ≈ 59mm (dipakai 56 agar fit)
       await makeLabelSide(data2, 56);
   
-      // Garis bantu tengah (area kosong 32mm)
-      doc.setDrawColor(220);
+      // GARIS PEMBATAS seperti area kosong 32mm di tengah
+      doc.setDrawColor(180);
       doc.setLineWidth(0.2);
-      doc.line(24, 0, 24, 24); // batas kiri area kosong
-      doc.line(56, 0, 56, 24); // batas kanan area kosong
+      doc.line(24, 0, 24, 24);
+      doc.line(56, 0, 56, 24);
   
-      // Tambah halaman baru kalau masih ada label berikutnya
       if (i + 1 < details.length) {
         doc.addPage([80, 24], "landscape");
       }
@@ -364,6 +378,7 @@ export default function PrintQRCodePage({ params }: { params: { id: string } }) 
   
     doc.save(`${json.data.code}-yupo-label-folded.pdf`);
   };
+  
   
   const generateZPL = (detail: StockInboundDetail): string => {
     const berat = detail.weight || detail.stockItem.berat || '0'

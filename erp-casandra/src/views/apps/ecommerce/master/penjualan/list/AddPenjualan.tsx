@@ -22,6 +22,7 @@ import {
 } from '@mui/material'
 import { useRouter } from 'next/navigation'
 import AddCustomerDrawer from '../../customers/AddCustomer'
+import { number } from 'valibot'
 
 type Customer = {
   id: string
@@ -62,7 +63,6 @@ type SaleForm = {
   code: string
   date: string
   customerId: string
-  discount: number
   paymentTypeId: string
   bankId: string
   paidAmount: number
@@ -82,6 +82,7 @@ type CartItem = {
   fee: number
   quantity: number
   subtotal: number
+  discount_item: number
 }
 
 const AddSaleForm = () => {
@@ -106,7 +107,6 @@ const AddSaleForm = () => {
       code: '',
       date: new Date().toISOString().split('T')[0],
       customerId: '',
-      discount: 0,
       paymentTypeId: '',
       bankId: '',
       paidAmount: 0,
@@ -117,7 +117,6 @@ const AddSaleForm = () => {
   // Watch form values
   const watchPaymentTypeId = watch('paymentTypeId')
   const watchPaidAmount = watch('paidAmount')
-  const watchDiscount = watch('discount')
 
   // Fetch data on component mount
   useEffect(() => {
@@ -228,7 +227,11 @@ const AddSaleForm = () => {
     if (existingItem) {
       setCart(prev => prev.map(item =>
         item.stockItemId === stockItem.id
-          ? { ...item, quantity: item.quantity + 1, subtotal: (item.price + item.fee) * (item.quantity + 1) }
+          ? { 
+              ...item, 
+              quantity: item.quantity + 1, 
+              subtotal: calculateSubtotal(item, item.quantity + 1, item.discount_item)
+            }
           : item
       ))
     } else {
@@ -244,10 +247,25 @@ const AddSaleForm = () => {
         cutting_fee: Number(stockItem.fee),
         fee: Number(stockItem.fee),
         quantity: 1,
-        subtotal: Number(stockItem.price)
+        subtotal: Number(stockItem.price),
+        discount_item: 0
       }
       setCart(prev => [...prev, newItem])
     }
+  }
+
+  // Fungsi untuk menghitung subtotal dengan diskon
+  const calculateSubtotal = (item: CartItem, quantity?: number, discount?: number) => {
+    const qty = quantity || item.quantity
+    const disc = discount !== undefined ? discount : item.discount_item
+    const harga = Number(item.price) || 0
+    const berat = Number(item.berat) || 0
+    const ongkos = Number(item.fee) || 0
+    
+    const subtotalSebelumDiskon = (harga * berat + ongkos) * qty
+    const subtotalSetelahDiskon = subtotalSebelumDiskon - disc
+    
+    return Math.max(0, subtotalSetelahDiskon)
   }
 
   const updateCartItem = (id: string, field: string, value: any) => {
@@ -255,8 +273,9 @@ const AddSaleForm = () => {
       if (item.id === id) {
         const updatedItem = { ...item, [field]: value }
         
-        if (['price', 'fee', 'cutting_fee','quantity'].includes(field)) {
-          updatedItem.subtotal = (updatedItem.price + updatedItem.cutting_fee) * updatedItem.quantity
+        // Recalculate subtotal when relevant fields change
+        if (['price', 'fee', 'cutting_fee', 'quantity', 'discount_item', 'berat'].includes(field)) {
+          updatedItem.subtotal = calculateSubtotal(updatedItem)
         }
         
         return updatedItem
@@ -272,27 +291,31 @@ const AddSaleForm = () => {
   const calculateTotals = () => {
     const totalWeight = cart.reduce((sum, item) => sum + (Number(item.berat) * Number(item.quantity)), 0)
     
-    const totalPrice = cart.reduce((sum, item) => {
+    // Total harga sebelum diskon item
+    const totalPriceBeforeDiscount = cart.reduce((sum, item) => {
       const harga = Number(item.price) || 0
       const berat = Number(item.berat) || 0
       const ongkos = Number(item.fee) || 0
       const quantity = Number(item.quantity) || 0
-      
-      const subtotalPerItem = (harga * berat + ongkos) * quantity
-      return sum + subtotalPerItem
+      const subtotalSebelumDiskon = (harga * berat + ongkos) * quantity
+      return sum + subtotalSebelumDiskon
     }, 0)
     
-    const totalItems = cart.reduce((sum, item) => sum + Number(item.quantity), 0)
+    // Total diskon dari semua item (dari discount_item)
+    const totalDiscount = cart.reduce((sum, item) => sum + Number(item.discount_item || 0), 0)
     
-    const discount = Number(watchDiscount) || 0
-    const totalAfterDiscount = Math.max(0, totalPrice - discount)
+    // Total harga setelah diskon item
+    const totalAfterDiscount = Math.max(0, totalPriceBeforeDiscount - totalDiscount)
+    
+    const totalItems = cart.reduce((sum, item) => sum + Number(item.quantity), 0)
     
     const paidAmount = Number(watchPaidAmount) || 0
     const changeAmount = Math.max(0, paidAmount - totalAfterDiscount)
 
     return { 
       totalWeight: Number(totalWeight.toFixed(2)), 
-      totalPrice: Number(totalPrice.toFixed(2)), 
+      totalPrice: Number(totalPriceBeforeDiscount.toFixed(2)),
+      totalDiscount: Number(totalDiscount.toFixed(2)),
       totalItems, 
       totalAfterDiscount: Number(totalAfterDiscount.toFixed(2)),
       changeAmount: Number(changeAmount.toFixed(2))
@@ -323,7 +346,8 @@ const AddSaleForm = () => {
           stockItemId: item.stockItemId,
           quantity: item.quantity,
           price: item.price,
-          cutting_fee: item.cutting_fee
+          cutting_fee: item.cutting_fee,
+          discount: item.discount_item
         }))
       }
 
@@ -357,7 +381,14 @@ const AddSaleForm = () => {
     )
   }
 
-  const { totalWeight, totalPrice, totalItems, totalAfterDiscount, changeAmount } = calculateTotals()
+  const { 
+    totalWeight, 
+    totalPrice, 
+    totalDiscount,
+    totalItems, 
+    totalAfterDiscount, 
+    changeAmount 
+  } = calculateTotals()
 
   return (
     <Box sx={{ p: 4 }}>
@@ -399,19 +430,7 @@ const AddSaleForm = () => {
                 />
               </Grid>
               <Grid item xs={12} md={4}>
-                <Controller
-                  name='discount'
-                  control={control}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      type='number'
-                      label='Diskon (Rp)'
-                      fullWidth
-                      inputProps={{ min: 0 }}
-                    />
-                  )}
-                />
+                {/* Field discount dihapus karena diskon sekarang hanya dari cart items */}
               </Grid>
               
               {/* Customer Search */}
@@ -567,33 +586,32 @@ const AddSaleForm = () => {
 
               <Grid item xs={12} md={4}>
                 <Controller
-                    name='paidAmount'
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        type='number'
-                        label='Jumlah Bayar (Rp)'
-                        fullWidth
-                        inputProps={{ min: 0 }}
-                        value={
-                          selectedPaymentType && !selectedPaymentType.isTransfer
-                            ? calculateTotals().totalAfterDiscount
-                            : field.value
-                        }
-                        disabled={selectedPaymentType && !selectedPaymentType.isTransfer} // disable untuk tunai
-                        onChange={(e) => {
-                          if (selectedPaymentType?.isTransfer) {
-                            field.onChange(e)
-                            if (e.target.value && Number(e.target.value) > 0) {
-                              setValue('paymentDate', new Date().toISOString().split('T')[0])
-                            }
+                  name='paidAmount'
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      type='number'
+                      label='Jumlah Bayar (Rp)'
+                      fullWidth
+                      inputProps={{ min: 0 }}
+                      value={
+                        selectedPaymentType && !selectedPaymentType.isTransfer
+                          ? totalAfterDiscount
+                          : field.value
+                      }
+                      disabled={selectedPaymentType && !selectedPaymentType.isTransfer}
+                      onChange={(e) => {
+                        if (selectedPaymentType?.isTransfer) {
+                          field.onChange(e)
+                          if (e.target.value && Number(e.target.value) > 0) {
+                            setValue('paymentDate', new Date().toISOString().split('T')[0])
                           }
-                        }}
-                      />
-                    )}
-                  />
-
+                        }
+                      }}
+                    />
+                  )}
+                />
               </Grid>
 
               {watchPaidAmount > 0 && (
@@ -687,7 +705,7 @@ const AddSaleForm = () => {
           <Card sx={{ mb: 3 }}>
             <CardContent>
               <Typography variant='h6' gutterBottom>
-                Keranjang Penjualan ({cart.length} item)
+                Keranjang ({cart.length} item)
               </Typography>
               <Box sx={{ mt: 2 }}>
                 {cart.map(item => (
@@ -703,19 +721,19 @@ const AddSaleForm = () => {
               {/* Total Summary */}
               <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
                 <Typography variant='h6'>Total</Typography>
-                <Typography>Total Berat: {totalWeight.toLocaleString('id-ID')} gram</Typography>
-                <Typography>Total Harga: Rp {totalPrice.toLocaleString('id-ID')}</Typography>
-                <Typography>Diskon: Rp {Number(watchDiscount || 0).toLocaleString('id-ID')}</Typography>
+                <Typography>Berat: {totalWeight.toLocaleString('id-ID')}g</Typography>
+                <Typography>Harga: Rp {totalPrice.toLocaleString('id-ID')}</Typography>
+                <Typography>Diskon: Rp {totalDiscount.toLocaleString('id-ID')}</Typography>
                 <Typography variant='h6' sx={{ mt: 1 }}>
-                  Total Bayar: Rp {totalAfterDiscount.toLocaleString('id-ID')}
+                  Bayar: Rp {totalAfterDiscount.toLocaleString('id-ID')}
                 </Typography>
                 {watchPaidAmount > 0 && (
                   <>
-                    <Typography>Jumlah Bayar: Rp {Number(watchPaidAmount).toLocaleString('id-ID')}</Typography>
-                    <Typography>Kembalian: Rp {changeAmount.toLocaleString('id-ID')}</Typography>
+                    <Typography>Dibayar: Rp {Number(watchPaidAmount).toLocaleString('id-ID')}</Typography>
+                    <Typography>Kembali: Rp {changeAmount.toLocaleString('id-ID')}</Typography>
                   </>
                 )}
-                <Typography>Jumlah Barang: {totalItems} item</Typography>
+                <Typography>Barang: {totalItems} item</Typography>
               </Box>
             </CardContent>
           </Card>
@@ -751,7 +769,7 @@ const AddSaleForm = () => {
   )
 }
 
-// Komponen CartItemCard tetap sama
+// Komponen CartItemCard dengan quantity tidak bisa diedit
 const CartItemCard = ({ 
   item, 
   onUpdate, 
@@ -800,7 +818,18 @@ const CartItemCard = ({
             onChange={(e) => onUpdate('quantity', parseInt(e.target.value) || 1)}
             fullWidth
             inputProps={{ min: 1 }}
-            />
+            disabled // Quantity tidak bisa diedit
+          />
+        </Grid>
+        <Grid item xs={12} md={1}>
+          <TextField
+            type='number'
+            label='Diskon (Rp)'
+            value={item.discount_item}
+            onChange={(e) => onUpdate('discount_item', parseInt(e.target.value) || 0)}
+            fullWidth
+            inputProps={{ min: 0 }}
+          />
         </Grid>
         <Grid item xs={12} md={1}>
           <Typography variant='subtitle2'>Subtotal</Typography>

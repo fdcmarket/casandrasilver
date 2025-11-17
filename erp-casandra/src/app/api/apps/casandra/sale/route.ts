@@ -8,7 +8,6 @@ export async function POST(request: NextRequest) {
       date, 
       customerId, 
       createdByEmail, 
-      discount, 
       items,
       // Tambahan field pembayaran
       paymentTypeId,
@@ -191,22 +190,26 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Calculate subtotal tanpa diskon
-    const subtotal = itemDetails.reduce((total: number, item: any) => {
+    // Calculate subtotal sebelum diskon item dan total diskon item
+    let subtotalBeforeDiscount = 0
+    let totalItemDiscount = 0
+
+    itemDetails.forEach((item: any) => {
       const weight = Number(item.existingItem.weight) || 0
       const pricePerGram = Number(item.price) || 0
       const cuttingFee = Number(item.cutting_fee) || 0
       const quantity = Number(item.quantity) || 0
+      const discountItem = Number(item.discount) || 0
 
-      // Hitung subtotal per item: (harga per gram * berat) + ongkos
-      const itemSubtotal =((pricePerGram * weight) * quantity ) + (quantity * cuttingFee)
+      // Hitung subtotal per item sebelum diskon: (harga per gram * berat) + ongkos
+      const itemSubtotalBeforeDiscount = ((pricePerGram * weight) * quantity) + (quantity * cuttingFee)
       
-      return total + itemSubtotal
-    }, 0)
+      subtotalBeforeDiscount += itemSubtotalBeforeDiscount
+      totalItemDiscount += discountItem
+    })
 
-    // Apply diskon dari total penjualan
-    const totalDiscount = Number(discount) || 0
-    const totalPrice = subtotal - totalDiscount
+    // Total harga setelah diskon item
+    const totalPrice = subtotalBeforeDiscount - totalItemDiscount
 
     // Hitung change amount jika ada paidAmount
     const paidAmountNum = Number(paidAmount) || 0
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
       const saleData: any = {
         code,
         date: new Date(date),
-        discount: totalDiscount,
+        discount: totalItemDiscount, // Total diskon dari semua item
         totalPrice,
         // Conditionally connect customer
         ...(customerId && {
@@ -245,7 +248,7 @@ export async function POST(request: NextRequest) {
           changeAmount: changeAmount,
           paymentDate: paymentDate ? new Date(paymentDate) : new Date()
         }),
-        // Menggunakan saleItems bukan items
+        // Menggunakan saleItems dengan discount_item
         saleItems: {
           create: items.map((item: any) => {
             const itemDetail = itemDetails.find(d => d.stockItemId === item.stockItemId)
@@ -253,9 +256,11 @@ export async function POST(request: NextRequest) {
             const pricePerGram = Number(item.price) || 0
             const cuttingFee = Number(item.cutting_fee) || 0
             const quantity = Number(item.quantity) || 0
+            const discount = Number(item.discount) || 0
             
-            // Hitung subtotal untuk sale item (tanpa diskon)
-            const subtotal = ((pricePerGram * weight ) * quantity) + (quantity * cuttingFee)
+            // Hitung subtotal untuk sale item: sebelum diskon dan setelah diskon
+            const subtotalBeforeDiscount = ((pricePerGram * weight) * quantity) + (quantity * cuttingFee)
+            const subtotalAfterDiscount = subtotalBeforeDiscount - discount
 
             return {
               items: {
@@ -264,7 +269,8 @@ export async function POST(request: NextRequest) {
               quantity: item.quantity,
               price: item.price,
               cutting_fee: item.cutting_fee || 0,
-              subtotal: subtotal
+              discount: discount ,// Tambahkan discount_item
+              subtotal: subtotalAfterDiscount // Subtotal setelah diskon per item
             }
           })
         }
@@ -311,7 +317,7 @@ export async function POST(request: NextRequest) {
             quantity: {
               decrement: item.quantity
             },
-            status:'barang_terjual'
+            status: 'barang_terjual'
           }
         })
 
@@ -334,8 +340,8 @@ export async function POST(request: NextRequest) {
       data: {
         ...result,
         summary: {
-          subtotal,
-          discount: totalDiscount,
+          subtotalBeforeDiscount,
+          totalItemDiscount,
           totalPrice,
           paidAmount: paidAmountNum,
           changeAmount
