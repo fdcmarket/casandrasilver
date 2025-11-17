@@ -23,6 +23,7 @@ import {
 import { useRouter } from 'next/navigation'
 import AddCustomerDrawer from '../../customers/AddCustomer'
 import { number } from 'valibot'
+import {QRScannerButton} from './QRScannerButton'
 
 type Customer = {
   id: string
@@ -83,6 +84,95 @@ type CartItem = {
   quantity: number
   subtotal: number
   discount_item: number
+}
+
+// Di dalam komponen AddSaleForm, ganti bagian Search Stock Item dengan:
+const SearchStockItemSection = ({ 
+  stockItems, 
+  searchingItem, 
+  searchStockItem, 
+  addToCart 
+}: { 
+  stockItems: StockItem[]
+  searchingItem: boolean
+  searchStockItem: (search: string) => void
+  addToCart: (item: StockItem) => void
+}) => {
+  const handleScanResult = (barcode: string) => {
+    // Cari item berdasarkan barcode yang di-scan
+    const foundItem = stockItems.find(item => item.barcode === barcode)
+    if (foundItem) {
+      addToCart(foundItem)
+    } else {
+      // Jika tidak ditemukan di cache, cari via API
+      searchStockItem(barcode)
+      // Note: Item akan otomatis ditambahkan ketika searchStockItem berhasil
+      // karena hasil search akan update stockItems
+    }
+  }
+
+  return (
+    <Card sx={{ mb: 3 }}>
+      <CardContent>
+        <Typography variant='h6' gutterBottom>
+          Tambah Item
+        </Typography>
+        <Grid container spacing={2} alignItems="flex-end">
+          <Grid item xs={12} md={6}>
+            <Autocomplete
+              options={stockItems}
+              getOptionLabel={(option) => `${option.barcode} - ${option.code} (${option.item_type.name})`}
+              loading={searchingItem}
+              onInputChange={(_, value) => searchStockItem(value)}
+              onChange={(_, value) => {
+                if (value) {
+                  addToCart(value)
+                }
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Cari Barang by Barcode/Kode"
+                  placeholder="Masukkan barcode atau kode barang..."
+                  InputProps={{
+                    ...params.InputProps,
+                    endAdornment: (
+                      <>
+                        {searchingItem ? <CircularProgress color="inherit" size={20} /> : null}
+                        {params.InputProps.endAdornment}
+                      </>
+                    )
+                  }}
+                />
+              )}
+              renderOption={(props, option) => (
+                <li {...props}>
+                  <Box>
+                    <Typography variant='body1'>
+                      {option.barcode} - {option.code}
+                    </Typography>
+                    <Typography variant='body2' color='textSecondary'>
+                      {option.item_type.name} • {option.kadar.code} • {Number(option.berat)}g • Rp {Number(option.price).toLocaleString()}
+                    </Typography>
+                  </Box>
+                </li>
+              )}
+            />
+          </Grid>
+          
+          {/* QR Scanner Section */}
+          <Grid item xs={12} md={6}>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', height: '100%' }}>
+              <QRScannerButton onScanResult={handleScanResult} />
+              <Typography variant='body2' color='textSecondary'>
+                atau scan barcode
+              </Typography>
+            </Box>
+          </Grid>
+        </Grid>
+      </CardContent>
+    </Card>
+  )
 }
 
 const AddSaleForm = () => {
@@ -529,8 +619,58 @@ const AddSaleForm = () => {
           </CardContent>
         </Card>
 
-        {/* Payment Section */}
-        <Card sx={{ mb: 3 }}>
+
+          {/* Search Stock Item */}
+
+          <SearchStockItemSection 
+            stockItems={stockItems}
+            searchingItem={searchingItem}
+            searchStockItem={searchStockItem}
+            addToCart={addToCart}
+          />
+
+        {/* Cart Items */}
+        {cart.length > 0 && (
+          <Card sx={{ mb: 3 }}>
+            <CardContent>
+              <Typography variant='h6' gutterBottom>
+                Keranjang ({cart.length} item)
+              </Typography>
+              <Box sx={{ mt: 2 }}>
+                {cart.map(item => (
+                  <CartItemCard
+                    key={item.id}
+                    item={item}
+                    onUpdate={(field, value) => updateCartItem(item.id, field, value)}
+                    onRemove={() => removeFromCart(item.id)}
+                  />
+                ))}
+              </Box>
+              
+
+              {/* Total Summary */}
+              <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                <Typography variant='h6'>Total</Typography>
+                <Typography>Berat: {totalWeight.toLocaleString('id-ID')}g</Typography>
+                <Typography>Harga: Rp {totalPrice.toLocaleString('id-ID')}</Typography>
+                <Typography>Diskon: Rp {totalDiscount.toLocaleString('id-ID')}</Typography>
+                <Typography variant='h6' sx={{ mt: 1 }}>
+                  Bayar: Rp {totalAfterDiscount.toLocaleString('id-ID')}
+                </Typography>
+                {watchPaidAmount > 0 && (
+                  <>
+                    <Typography>Dibayar: Rp {Number(watchPaidAmount).toLocaleString('id-ID')}</Typography>
+                    <Typography>Kembali: Rp {changeAmount.toLocaleString('id-ID')}</Typography>
+                  </>
+                )}
+                <Typography>Barang: {totalItems} item</Typography>
+              </Box>
+            </CardContent>
+          </Card>
+        )}
+
+                {/* Payment Section */}
+                <Card sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant='h6' gutterBottom>
               Informasi Pembayaran
@@ -648,96 +788,7 @@ const AddSaleForm = () => {
           </CardContent>
         </Card>
 
-        {/* Search Stock Item */}
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant='h6' gutterBottom>
-              Tambah Item
-            </Typography>
-            <Grid container spacing={2} alignItems="flex-end">
-              <Grid item xs={12} md={8}>
-                <Autocomplete
-                  options={stockItems}
-                  getOptionLabel={(option) => `${option.barcode} - ${option.code} (${option.item_type.name})`}
-                  loading={searchingItem}
-                  onInputChange={(_, value) => searchStockItem(value)}
-                  onChange={(_, value) => {
-                    if (value) {
-                      addToCart(value)
-                    }
-                  }}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Cari Barang by Barcode/Kode"
-                      placeholder="Masukkan barcode atau kode barang..."
-                      InputProps={{
-                        ...params.InputProps,
-                        endAdornment: (
-                          <>
-                            {searchingItem ? <CircularProgress color="inherit" size={20} /> : null}
-                            {params.InputProps.endAdornment}
-                          </>
-                        )
-                      }}
-                    />
-                  )}
-                  renderOption={(props, option) => (
-                    <li {...props}>
-                      <Box>
-                        <Typography variant='body1'>
-                          {option.barcode} - {option.code}
-                        </Typography>
-                        <Typography variant='body2' color='textSecondary'>
-                          {option.item_type.name} • {option.kadar.code} • {Number(option.berat)}g • Rp {Number(option.price).toLocaleString()}
-                        </Typography>
-                      </Box>
-                    </li>
-                  )}
-                />
-              </Grid>
-            </Grid>
-          </CardContent>
-        </Card>
-
-        {/* Cart Items */}
-        {cart.length > 0 && (
-          <Card sx={{ mb: 3 }}>
-            <CardContent>
-              <Typography variant='h6' gutterBottom>
-                Keranjang ({cart.length} item)
-              </Typography>
-              <Box sx={{ mt: 2 }}>
-                {cart.map(item => (
-                  <CartItemCard
-                    key={item.id}
-                    item={item}
-                    onUpdate={(field, value) => updateCartItem(item.id, field, value)}
-                    onRemove={() => removeFromCart(item.id)}
-                  />
-                ))}
-              </Box>
-
-              {/* Total Summary */}
-              <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
-                <Typography variant='h6'>Total</Typography>
-                <Typography>Berat: {totalWeight.toLocaleString('id-ID')}g</Typography>
-                <Typography>Harga: Rp {totalPrice.toLocaleString('id-ID')}</Typography>
-                <Typography>Diskon: Rp {totalDiscount.toLocaleString('id-ID')}</Typography>
-                <Typography variant='h6' sx={{ mt: 1 }}>
-                  Bayar: Rp {totalAfterDiscount.toLocaleString('id-ID')}
-                </Typography>
-                {watchPaidAmount > 0 && (
-                  <>
-                    <Typography>Dibayar: Rp {Number(watchPaidAmount).toLocaleString('id-ID')}</Typography>
-                    <Typography>Kembali: Rp {changeAmount.toLocaleString('id-ID')}</Typography>
-                  </>
-                )}
-                <Typography>Barang: {totalItems} item</Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        )}
+        
 
         <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
           <Button 

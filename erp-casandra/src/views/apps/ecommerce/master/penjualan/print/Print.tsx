@@ -10,6 +10,7 @@ interface SaleItem {
   price: string
   cutting_fee: string
   subtotal: string
+  discount_item: string
   item: {
     id: string
     barcode: string
@@ -35,21 +36,6 @@ interface SaleData {
   customer: { id: string; name: string; phone: string; type: { id: string; name: string } }
   items: SaleItem[]
 }
-
-const LogoSVG = `
-<svg xmlns="http://www.w3.org/2000/svg" width="180" height="36" viewBox="0 0 480 96">
-  <defs>
-    <linearGradient id="g" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#b88746"/>
-      <stop offset="1" stop-color="#cfa66b"/>
-    </linearGradient>
-  </defs>
-  <g font-family="Helvetica, Arial, sans-serif" font-weight="700">
-    <text x="8" y="38" font-size="34" fill="url(#g)">Casandra</text>
-    <text x="12" y="64" font-size="14" fill="#666" font-weight="500">Silver &amp; Accessories</text>
-  </g>
-</svg>
-`
 
 export default function PrintSalePage({ id }: { id: string }) {
   const params = useParams()
@@ -86,169 +72,450 @@ export default function PrintSalePage({ id }: { id: string }) {
     return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`
   }
 
+  const numberToTerbilang = (num: number): string => {
+    const bilangan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas']
+    let terbilang = ''
+
+    if (num < 12) {
+      terbilang = bilangan[num]
+    } else if (num < 20) {
+      terbilang = numberToTerbilang(num - 10) + ' Belas'
+    } else if (num < 100) {
+      terbilang = numberToTerbilang(Math.floor(num / 10)) + ' Puluh ' + numberToTerbilang(num % 10)
+    } else if (num < 200) {
+      terbilang = 'Seratus ' + numberToTerbilang(num - 100)
+    } else if (num < 1000) {
+      terbilang = numberToTerbilang(Math.floor(num / 100)) + ' Ratus ' + numberToTerbilang(num % 100)
+    } else if (num < 2000) {
+      terbilang = 'Seribu ' + numberToTerbilang(num - 1000)
+    } else if (num < 1000000) {
+      terbilang = numberToTerbilang(Math.floor(num / 1000)) + ' Ribu ' + numberToTerbilang(num % 1000)
+    } else if (num < 1000000000) {
+      terbilang = numberToTerbilang(Math.floor(num / 1000000)) + ' Juta ' + numberToTerbilang(num % 1000000)
+    }
+
+    return terbilang.replace(/\s+/g, ' ').trim()
+  }
+
   const buildPrintHTML = (data: SaleData) => {
     const css = `
     <style>
-      @page { size: A5 landscape; margin: 0; }
+      @page { 
+        size: B5;
+        margin: 15mm;
+      }
       body {
         margin: 0;
         padding: 0;
-        font-family: Helvetica, Arial, sans-serif;
-        font-size: 10px;
-        color: #111;
-      }
-      .nota {
-        width: 210mm;
-        height: 148mm;
-        box-sizing: border-box;
-        padding: 10mm;
+        font-family: 'Arial', sans-serif;
+        font-size: 12px;
+        color: #000;
         background: white;
+        line-height: 1.4;
+      }
+      .nota-container {
+        max-width: 170mm;
+        margin: 0 auto;
+        padding: 10mm;
+        border: 2px solid #333;
         position: relative;
       }
       .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        background: linear-gradient(to right, #e36c0a, #f3b260);
-        color: #fff;
-        padding: 4mm 6mm;
-        border-radius: 4px 4px 0 0;
+        text-align: center;
+        margin-bottom: 8mm;
+        padding-bottom: 4mm;
+        border-bottom: 2px solid #b88746;
       }
-      .logo {
-        font-size: 20px;
+      .store-name {
         font-weight: bold;
-        letter-spacing: 1px;
-      }
-      .logo small {
-        display: block;
-        font-size: 10px;
-        font-weight: normal;
-        margin-top: 1mm;
+        font-size: 24px;
+        color: #b88746;
+        margin-bottom: 2mm;
+        letter-spacing: 2px;
       }
       .address {
-        font-size: 9px;
+        font-size: 11px;
+        color: #666;
+        margin-bottom: 1mm;
+      }
+      .contact {
+        font-size: 11px;
+        color: #666;
+      }
+      .nota-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 6mm;
+        font-size: 11px;
+        background: #f8f8f8;
+        padding: 3mm;
+        border-radius: 4px;
+      }
+      .customer-info {
+        margin-bottom: 6mm;
+        font-size: 11px;
+        background: #f0f8ff;
+        padding: 3mm;
+        border-radius: 4px;
+        border-left: 4px solid #b88746;
+      }
+      .customer-name {
+        font-weight: bold;
+        font-size: 14px;
+        color: #333;
+        margin-bottom: 1mm;
+      }
+      .section-title {
+        font-weight: bold;
+        font-size: 14px;
+        color: #b88746;
+        margin-bottom: 3mm;
+        padding-bottom: 1mm;
+        border-bottom: 1px solid #ddd;
+      }
+      .items-container {
+        margin-bottom: 6mm;
+      }
+      .item-card {
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 3mm;
+        margin-bottom: 3mm;
+        background: #fafafa;
+        display: flex;
+        gap: 4mm;
+      }
+      .item-image {
+        width: 40mm;
+        height: 40mm;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        flex-shrink: 0;
+      }
+      .item-image img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      .item-details {
+        flex: 1;
+      }
+      .item-row {
+        display: flex;
+        margin-bottom: 1mm;
+      }
+      .item-label {
+        width: 25mm;
+        font-weight: bold;
+        color: #666;
+      }
+      .item-value {
+        flex: 1;
+      }
+      .divider {
+        border-top: 1px solid #ccc;
+        margin: 4mm 0;
+      }
+      .summary-section {
+        background: #f8f8f8;
+        padding: 4mm;
+        border-radius: 4px;
+        margin-bottom: 6mm;
+      }
+      .summary-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 2mm;
+        padding: 1mm 0;
+      }
+      .total-row {
+        font-weight: bold;
+        font-size: 14px;
+        border-top: 2px solid #b88746;
+        padding-top: 2mm;
         margin-top: 2mm;
       }
-      .customer-box {
-        background: #fff;
-        color: #000;
-        border: 0.4mm solid #ccc;
-        border-radius: 2mm;
-        padding: 2mm 3mm;
-        width: 70mm;
-      }
-      .customer-box .title {
-        font-weight: bold;
-        font-size: 9px;
-        margin-bottom: 2mm;
-      }
-      .content {
-        border: 0.4mm solid #ccc;
-        border-top: none;
-        padding: 5mm;
-        height: 88mm;
-        box-sizing: border-box;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9px;
-      }
-      td, th {
-        padding: 2mm;
-        border: 0.4mm solid #ddd;
-      }
-      th {
-        text-align: left;
-        background: #f8f8f8;
-      }
       .terbilang {
-        margin-top: 4mm;
-        font-style: italic;
-        font-size: 9px;
+        font-size: 11px;
+        margin-bottom: 6mm;
+        padding: 3mm;
+        background: #fff8e1;
+        border-radius: 4px;
+        border-left: 4px solid #ffc107;
+      }
+      .note {
+        font-size: 10px;
+        color: #666;
+        margin-bottom: 4mm;
+        padding: 3mm;
+        background: #f5f5f5;
+        border-radius: 4px;
+        text-align: justify;
+      }
+      .signature {
+        text-align: right;
+        margin-top: 8mm;
+        padding-top: 4mm;
+        border-top: 1px solid #ccc;
+      }
+      .signature-name {
+        font-weight: bold;
+        font-size: 14px;
+        color: #b88746;
+        margin-top: 2mm;
       }
       .footer {
-        position: absolute;
-        bottom: 5mm;
-        left: 10mm;
-        right: 10mm;
-        font-size: 8px;
-        color: #444;
+        text-align: center;
+        font-size: 10px;
+        color: #888;
+        margin-top: 6mm;
+        padding-top: 3mm;
+        border-top: 1px solid #eee;
+      }
+      .barcode {
+        text-align: center;
+        margin: 3mm 0;
+        font-family: 'Libre Barcode 39', monospace;
+        font-size: 24px;
+      }
+      .print-date {
+        text-align: right;
+        font-size: 10px;
+        color: #888;
+        margin-bottom: 2mm;
+      }
+      .no-image {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5f5f5;
+        color: #999;
+        font-size: 10px;
+        text-align: center;
+        padding: 2mm;
+      }
+      @media print {
+        body {
+          margin: 0;
+          padding: 0;
+        }
+        .nota-container {
+          border: none;
+          padding: 0;
+        }
+        .item-card {
+          break-inside: avoid;
+        }
       }
     </style>
     `
   
-    const itemsRows = data.items.map(it => `
-      <tr>
-        <td>${it.item.stockItem.code}</td>
-        <td>${it.item.stockItem.item_type.name}</td>
-        <td>${it.item.stockItem.kadar.code}</td>
-        <td>${it.item.stockItem.berat} gr</td>
-        <td>${formatCurrency(it.price)}</td>
-        <td>${formatCurrency(it.cutting_fee)}</td>
-        <td>${formatCurrency(it.subtotal)}</td>
-      </tr>
-    `).join('')
-  
-    const total = data.items.reduce((sum, i) => sum + Number(i.subtotal), 0)
-  
+    const totalBerat = data.items.reduce((sum, item) => sum + (Number(item.item.stockItem.berat) * item.quantity), 0)
+    const totalOngkos = data.items.reduce((sum, item) => sum + (Number(item.cutting_fee) * item.quantity), 0)
+    const totalHarga = data.items.reduce((sum, item) => sum + (Number(item.price) * Number(item.item.stockItem.berat) * item.quantity), 0)
+    const totalDiskon = data.items.reduce((sum, item) => sum + Number(item.discount_item || 0), 0)
+    const totalBayar = Number(data.totalPrice)
+
+    const getImageUrl = (imagePath: string | null) => {
+      if (!imagePath) return null
+      // Jika imagePath sudah full URL
+      if (imagePath.startsWith('http')) return imagePath
+      // Jika relative path, tambahkan base URL
+      return `${window.location.origin}${imagePath}`
+    }
+
+    const itemsDetails = data.items.map((item, index) => {
+      const imageUrl = getImageUrl(item.item.image)
+      
+      return `
+      <div class="item-card">
+        <div class="item-image">
+          ${imageUrl ? 
+            `<img src="${imageUrl}" alt="${item.item.stockItem.item_type.name}" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\\'no-image\\'>Gambar<br>Tidak Tersedia</div>';" />` : 
+            `<div class="no-image">Gambar<br>Tidak Tersedia</div>`
+          }
+        </div>
+        <div class="item-details">
+          <div class="item-row">
+            <div class="item-label">Nama Barang</div>
+            <div class="item-value">: ${item.item.stockItem.item_type.name}</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Jenis</div>
+            <div class="item-value">: ${item.item.stockItem.item_type.name}</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Berat</div>
+            <div class="item-value">: ${Number(item.item.stockItem.berat)} gram</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Harga</div>
+            <div class="item-value">: ${formatCurrency(item.price)}/gram</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Sub Total</div>
+            <div class="item-value">: ${formatCurrency(Number(item.price) * Number(item.item.stockItem.berat) * item.quantity)}</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Ongkos</div>
+            <div class="item-value">: ${formatCurrency(item.cutting_fee)}</div>
+          </div>
+          <div class="item-row">
+            <div class="item-label">Kode</div>
+            <div class="item-value">: ${item.item.stockItem.code}</div>
+          </div>
+          ${item.discount_item && Number(item.discount_item) > 0 ? `
+          <div class="item-row">
+            <div class="item-label">Diskon</div>
+            <div class="item-value">: - ${formatCurrency(item.discount_item)}</div>
+          </div>
+          ` : ''}
+        </div>
+      </div>
+    `}).join('')
+
     return `
     <!doctype html>
     <html>
-    <head>${css}</head>
+    <head>
+      ${css}
+      <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
+    </head>
     <body>
-      <div class="nota">
+      <div class="print-date">Dicetak: ${new Date().toLocaleDateString('id-ID')}</div>
+      
+      <div class="nota-container">
         <div class="header">
-          <div>
-            <div class="logo">Casandra<br/><small>Silver & Accessories</small></div>
-            <div class="address">Jl. Pramuka Ruko IBC No. 6B Garut</div>
+          <div class="store-name">CASANDRA</div>
+          <div class="address">Jl. Pramuka Komp. Ruko IBC C3</div>
+          <div class="contact">087839394700 | @casandrasilver</div>
+        </div>
+
+        <div class="nota-info">
+          <div><strong>NOTA NO.</strong> : ${data.code}</div>
+          <div><strong>TANGGAL</strong> : ${formatDate(data.date)}</div>
+        </div>
+
+        <div class="customer-info">
+          <div><strong>KEPADA:</strong></div>
+          <div class="customer-name">${data.customer.name}</div>
+          <div>Telp: ${data.customer.phone || '-'}</div>
+        </div>
+
+        <div class="section-title">DATA BARANG</div>
+
+        <div class="items-container">
+          ${itemsDetails}
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="summary-section">
+          <div class="summary-row">
+            <span>Total Berat:</span>
+            <span>${totalBerat.toFixed(2)} gram</span>
           </div>
-          <div class="customer-box">
-            <div class="title">Garut, ${formatDate(data.date)}</div>
-            Kepada Yth.<br/><strong>${data.customer.name}</strong><br/>
-            Telp: ${data.customer.phone || '-'}
+          <div class="summary-row">
+            <span>Total Harga:</span>
+            <span>${formatCurrency(totalHarga)}</span>
+          </div>
+          <div class="summary-row">
+            <span>Total Ongkos:</span>
+            <span>${formatCurrency(totalOngkos)}</span>
+          </div>
+          ${totalDiskon > 0 ? `
+          <div class="summary-row">
+            <span>Total Diskon:</span>
+            <span>- ${formatCurrency(totalDiskon)}</span>
+          </div>
+          ` : ''}
+          <div class="summary-row total-row">
+            <span>TOTAL BAYAR:</span>
+            <span>${formatCurrency(totalBayar)}</span>
           </div>
         </div>
-  
-        <div class="content">
-          <table>
-            <tr>
-              <th>Kode</th>
-              <th>Jenis</th>
-              <th>Kadar</th>
-              <th>Berat</th>
-              <th>Harga</th>
-              <th>Ongkos</th>
-              <th>Jumlah</th>
-            </tr>
-            ${itemsRows}
-            <tr>
-              <td colspan="6" style="text-align:right;font-weight:bold;">Total</td>
-              <td>${formatCurrency(total)}</td>
-            </tr>
-          </table>
-  
-          <div class="terbilang">Terbilang: .......................................................</div>
+
+        <div class="terbilang">
+          <strong>Terbilang:</strong><br/>
+          "${numberToTerbilang(Math.floor(totalBayar))} Rupiah"
         </div>
-  
+
+        <div class="note">
+          <strong>PERHATIAN:</strong> Barang yang sudah dibeli sudah diperiksa bersama, jika barang dijual kembali wajib disertakan dengan nota ini.
+        </div>
+
+        <div class="signature">
+          Hormat kami,<br/>
+          <div class="signature-name">Casandra</div>
+        </div>
+
         <div class="footer">
-          <strong>PERHATIAN:</strong> Faktur/surat ini harus dibawa bila barang tersebut hendak dijual kembali.
-          Kami tidak menerima barang yang tidak bersurat.
+          <div class="barcode">*${data.code}*</div>
+          Terima kasih atas kepercayaan Anda
         </div>
       </div>
+
+      <script>
+        window.onload = function() {
+          // Preload images untuk memastikan gambar tercetak
+          const images = document.querySelectorAll('img');
+          let loadedCount = 0;
+          const totalImages = images.length;
+          
+          if (totalImages === 0) {
+            setTimeout(function() {
+              window.print();
+            }, 1000);
+            return;
+          }
+          
+          images.forEach(img => {
+            if (img.complete) {
+              loadedCount++;
+            } else {
+              img.onload = function() {
+                loadedCount++;
+                if (loadedCount === totalImages) {
+                  setTimeout(function() {
+                    window.print();
+                  }, 1000);
+                }
+              }
+              img.onerror = function() {
+                loadedCount++;
+                if (loadedCount === totalImages) {
+                  setTimeout(function() {
+                    window.print();
+                  }, 1000);
+                }
+              }
+            }
+          });
+          
+          // Fallback jika ada gambar yang tidak trigger event
+          setTimeout(function() {
+            window.print();
+          }, 3000);
+        }
+      </script>
     </body>
     </html>
     `
   }
-  
 
   const handlePrint = () => {
     if (!saleData) return
     const html = buildPrintHTML(saleData)
-    const w = window.open('', '_blank')
+    const w = window.open('', '_blank', 'width=800,height=600')
     w?.document.write(html)
     w?.document.close()
-    setTimeout(() => w?.print(), 500)
   }
 
   if (isLoading)
@@ -269,13 +536,13 @@ export default function PrintSalePage({ id }: { id: string }) {
     <Box p={4}>
       <Card sx={{ p: 3, mb: 3 }}>
         <Typography variant="h5" fontWeight="bold" gutterBottom>
-          Cetak Faktur Penjualan
+          Cetak Nota Penjualan
         </Typography>
         <Typography variant="body2" mb={2}>
-          Nomor Transaksi: {saleData.code} — Customer: {saleData.customer.name}
+          Nomor Nota: <strong>{saleData.code}</strong> — Customer: <strong>{saleData.customer.name}</strong>
         </Typography>
         <Button variant="contained" onClick={handlePrint}>
-          Cetak Semua Item ({saleData.items.length})
+          Cetak Nota B5
         </Button>
       </Card>
     </Box>
