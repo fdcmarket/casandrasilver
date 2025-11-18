@@ -75,21 +75,22 @@ export async function GET(request: NextRequest) {
     // Total count dari stockItem
     const totalCount = await prisma.stockItem.count({ where: whereClause })
 
-    // Ambil data stockItem
+    // Ambil data stockItem dengan semua items terkait
     const stockItems = await prisma.stockItem.findMany({
       where: whereClause,
       include: {
         item_type: { select: { id: true, code: true, name: true } },
         kadar: { select: { id: true, code: true, rate: true } },
         created_by: { select: { id: true, name: true, email: true } },
-        // Include items untuk menghitung total quantity
+        // Include semua items untuk menghitung berdasarkan status
         items: {
           where: {
-            deleted_at: null,
-            status:'stok'
+            deleted_at: null
           },
           select: {
-            quantity: true
+            id: true,
+            quantity: true,
+            status: true
           }
         }
       },
@@ -98,23 +99,111 @@ export async function GET(request: NextRequest) {
       take: limit
     })
 
-    // Hitung total quantity dari items yang terkait dengan setiap stockItem
-    const stockItemsWithQuantity = stockItems.map(stockItem => ({
-      ...stockItem,
-      // Hitung total quantity dari semua items yang terkait
-      totalQuantity: stockItem.items.reduce((sum, item) => sum + item.quantity, 0),
-      // Hitung jumlah item (banyaknya records di tabel items)
-      itemCount: stockItem.items.length
-    }))
+    // DEBUG: Cek semua status yang ada di database
+    const allItems = await prisma.item.findMany({
+      where: {
+        deleted_at: null,
+        stockItemId: {
+          in: stockItems.map(si => si.id)
+        }
+      },
+      select: {
+        status: true,
+        quantity: true,
+        stockItemId: true
+      },
+      take: 50 // Ambil sample 50 item untuk debug
+    })
+
+    console.log('=== DEBUG ITEM STATUS ===')
+    const statusCount = allItems.reduce((acc, item) => {
+      acc[item.status || 'NULL'] = (acc[item.status || 'NULL'] || 0) + 1
+      return acc
+    }, {} as Record<string, number>)
+    console.log('Status distribution:', statusCount)
+    
+    // Tampilkan sample items dengan status non-stok
+    const nonStokItems = allItems.filter(item => item.status !== 'stok' && item.status !== null)
+    console.log('Non-stok items sample:', nonStokItems.slice(0, 10))
+
+    // Hitung total quantity, total sales, dan total stock out untuk setiap stockItem berdasarkan status
+    const stockItemsWithCalculations = stockItems.map((stockItem) => {
+      const items = stockItem.items
+
+      // DEBUG untuk stockItem tertentu
+      console.log(`=== StockItem: ${stockItem.code} ===`)
+      console.log('Total items:', items.length)
+      
+      const statusBreakdown = items.reduce((acc, item) => {
+        const status = item.status || 'NULL'
+        acc[status] = (acc[status] || 0) + item.quantity
+        return acc
+      }, {} as Record<string, number>)
+      
+      console.log('Status breakdown:', statusBreakdown)
+
+      // Hitung berdasarkan status - gunakan exact match
+      const totalStok = items
+        .filter(item => item.status === 'stok')
+        .reduce((sum, item) => sum + 1, 0)
+
+      const totalSales = items
+        .filter(item => item.status === 'barang_terjual')
+        .reduce((sum, item) => sum + 1, 0)
+
+      const totalStockOut = items
+        .filter(item => item.status === 'stok_keluar')
+        .reduce((sum, item) => sum + 1, 0)
+
+      const totalHilang = items
+        .filter(item => item.status === 'barang_hilang')
+        .reduce((sum, item) => sum + 1, 0)
+
+      // Total quantity adalah semua item yang masih aktif
+      const totalQuantity = totalStok
+
+      // Jumlah total records items
+      const itemCount = items.length
+
+      const result = {
+        ...stockItem,
+        totalQuantity,
+        itemCount,
+        totalSales,
+        totalStockOut,
+        totalHilang,
+        totalStok,
+        // Tambahkan debug info sementara
+        _debug: {
+          statusBreakdown,
+          itemsSample: items.slice(0, 5) // Sample 5 items pertama
+        }
+      }
+
+      console.log(`Calculated for ${stockItem.code}:`, {
+        totalStok,
+        totalSales, 
+        totalStockOut,
+        totalHilang,
+        totalQuantity
+      })
+
+      return result
+    })
 
     return NextResponse.json({
       success: true,
-      data: stockItemsWithQuantity,
+      data: stockItemsWithCalculations,
       pagination: {
         page,
         limit,
         totalCount,
         totalPages: Math.ceil(totalCount / limit)
+      },
+      // Sertakan debug info di response
+      _debug: {
+        statusDistribution: statusCount,
+        sampleNonStokItems: nonStokItems.slice(0, 5)
       }
     })
   } catch (error) {
@@ -123,7 +212,6 @@ export async function GET(request: NextRequest) {
       { 
         success: false, 
         error: 'Internal server error',
-        //details: process.env.NODE_ENV === 'development' ? error.message : undefined
       },
       { status: 500 }
     )

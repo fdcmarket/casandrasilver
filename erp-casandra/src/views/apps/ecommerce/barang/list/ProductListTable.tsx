@@ -12,7 +12,7 @@ import MenuItem from '@mui/material/MenuItem'
 import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
 import Box from '@mui/material/Box'
-import CircularProgress from '@mui/material/CircularProgress' // Import CircularProgress
+import CircularProgress from '@mui/material/CircularProgress'
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import classnames from 'classnames'
 import CustomTextField from '@core/components/mui/TextField'
@@ -27,7 +27,38 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import { useRouter } from 'next/navigation'
 
+
+// Tambahkan tipe untuk item detail
+type ItemDetail = {
+  id: string
+  code: string
+  barcode: string
+  berat: number
+  item_type: {
+    id: string
+    code: string
+    name: string
+  }
+  kadar: {
+    id: string
+    code: string
+    rate: number
+    price: number
+  }
+  model: string
+  note: string
+  quantity: number
+  availableStock: number
+  status: string
+  restockCount: number
+  isNew: boolean
+  stockItemCode: string
+  stockItemCodeId: string
+  price: number
+  fee: number
+}
 
 type StockItemResponse = {
   id: string
@@ -57,7 +88,6 @@ const ProductListTable = () => {
     pageIndex: 0,
     pageSize: 10
   })
-  // Di dalam ProductListTable.tsx, tambahkan state berikut:
   const [editDrawerOpen, setEditDrawerOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState<StockItemResponse | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -68,6 +98,12 @@ const ProductListTable = () => {
   const [filterOperator, setFilterOperator] = useState('contains')
   const [filterValue, setFilterValue] = useState('')
   
+  // State untuk detail dialog
+  const [detailDialogOpen, setDetailDialogOpen] = useState(false)
+  const [selectedStockItemId, setSelectedStockItemId] = useState<string | null>(null)
+  const [itemDetails, setItemDetails] = useState<ItemDetail[]>([])
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false)
+  const router = useRouter()
   const { lang: locale } = useParams()
 
   // Filter options
@@ -103,92 +139,114 @@ const ProductListTable = () => {
     }))
   }
 
-// Fungsi untuk handle edit
-const handleEdit = (item: StockItemResponse) => {
-  setSelectedItem(item)
-  setEditDrawerOpen(true)
-}
+  // Fungsi untuk handle edit
+  const handleEdit = (item: StockItemResponse) => {
+    setSelectedItem(item)
+    setEditDrawerOpen(true)
+  }
 
-// Fungsi untuk handle delete
-// Fungsi untuk handle delete click
-const handleDeleteClick = (item: StockItemResponse) => {
-  setItemToDelete(item)
-  setDeleteDialogOpen(true)
-}
-
-// Fungsi untuk konfirmasi delete
-const confirmDelete = async () => {
-  if (!itemToDelete) return
-  
-  setIsDeleting(true)
-  try {
-    const response = await fetch(`/api/apps/casandra/stock/${itemToDelete.id}`, {
-      method: 'DELETE'
-    })
+  // Fungsi untuk handle view details
+  const handleViewDetails = async (stockItemId: string) => {
+    setSelectedStockItemId(stockItemId)
+    setIsLoadingDetails(true)
+    setDetailDialogOpen(true)
     
-    const result = await response.json()
-    
-    if (result.success) {
-      alert('Data berhasil dihapus!')
-      fetchData() // Refresh data
-    } else {
-      alert('Gagal menghapus data: ' + (result.error || 'Unknown error'))
+    try {
+      const response = await fetch(`/api/apps/casandra/stock/items?search=${stockItemId}&limit=100`)
+      const result = await response.json()
+      
+      if (result.success) {
+        setItemDetails(result.data)
+      } else {
+        console.error('Error fetching details:', result.error)
+        setItemDetails([])
+      }
+    } catch (error) {
+      console.error('Error fetching item details:', error)
+      setItemDetails([])
+    } finally {
+      setIsLoadingDetails(false)
     }
-  } catch (error) {
-    console.error('Error deleting item:', error)
-    alert('Gagal menghapus data')
-  } finally {
-    setIsDeleting(false)
+  }
+
+  // Fungsi untuk handle delete click
+  const handleDeleteClick = (item: StockItemResponse) => {
+    setItemToDelete(item)
+    setDeleteDialogOpen(true)
+  }
+
+  // Fungsi untuk konfirmasi delete
+  const confirmDelete = async () => {
+    if (!itemToDelete) return
+    
+    setIsDeleting(true)
+    try {
+      const response = await fetch(`/api/apps/casandra/stock/${itemToDelete.id}`, {
+        method: 'DELETE'
+      })
+      
+      const result = await response.json()
+      
+      if (result.success) {
+        alert('Data berhasil dihapus!')
+        fetchData() // Refresh data
+      } else {
+        alert('Gagal menghapus data: ' + (result.error || 'Unknown error'))
+      }
+    } catch (error) {
+      console.error('Error deleting item:', error)
+      alert('Gagal menghapus data')
+    } finally {
+      setIsDeleting(false)
+      setDeleteDialogOpen(false)
+      setItemToDelete(null)
+    }
+  }
+
+  // Fungsi untuk cancel delete
+  const cancelDelete = () => {
     setDeleteDialogOpen(false)
     setItemToDelete(null)
   }
-}
 
-// Fungsi untuk cancel delete
-const cancelDelete = () => {
-  setDeleteDialogOpen(false)
-  setItemToDelete(null)
-}
-
-// Fungsi untuk handle update success
-const handleUpdateSuccess = () => {
-  setEditDrawerOpen(false)
-  setSelectedItem(null)
-  fetchData() // Refresh data
-}
-
-const fetchData = async () => {
-  setIsLoading(true)
-  try {
-    const params = new URLSearchParams({
-      page: (paginationState.pageIndex + 1).toString(),
-      limit: paginationState.pageSize.toString(),
-      sortBy: sorting[0]?.id || 'created_at',
-      sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
-      search: globalFilter
-    })
-
-    if (filterValue) {
-      params.append('filterField', filterField)
-      params.append('filterOperator', filterOperator)
-      params.append('filterValue', filterValue)
-    }
-
-    const res = await fetch(`/api/apps/casandra/stock/list?${params}`)
-    const json = await res.json()
-
-    if (json.success) {
-      setData(json.data)
-      setTotalCount(json.pagination.totalCount)
-    }
-  } catch (error) {
-    console.error('Error fetching data:', error)
-    alert('Gagal memuat data stok')
-  } finally {
-    setIsLoading(false)
+  // Fungsi untuk handle update success
+  const handleUpdateSuccess = () => {
+    setEditDrawerOpen(false)
+    setSelectedItem(null)
+    fetchData() // Refresh data
   }
-}
 
+  const fetchData = async () => {
+    setIsLoading(true)
+    try {
+      const params = new URLSearchParams({
+        page: (paginationState.pageIndex + 1).toString(),
+        limit: paginationState.pageSize.toString(),
+        sortBy: sorting[0]?.id || 'created_at',
+        sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
+        search: globalFilter
+      })
+
+      if (filterValue) {
+        params.append('filterField', filterField)
+        params.append('filterOperator', filterOperator)
+        params.append('filterValue', filterValue)
+      }
+
+      const res = await fetch(`/api/apps/casandra/stock/list?${params}`)
+      const json = await res.json()
+
+      if (json.success) {
+        setData(json.data)
+        setTotalCount(json.pagination.totalCount)
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error)
+      alert('Gagal memuat data stok')
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   // Fetch data when component mounts or when dependencies change
   useEffect(() => {
@@ -255,22 +313,39 @@ const fetchData = async () => {
       header: 'Stok',
       cell: ({ row }) => <Typography>{row.original.totalQuantity}</Typography>
     }),
-   // Perbarui kolom actions
-{
-  id: 'actions',
-  header: 'Actions',
-  cell: ({ row }) => (
-    <div className='flex items-center'>
-      <IconButton onClick={() => handleEdit(row.original)}>
-        <i className='tabler-edit text-textSecondary' />
-      </IconButton>
-      <IconButton onClick={() => handleDeleteClick(row.original)}>
-        <i className='tabler-trash text-error' />
-      </IconButton>
-    </div>
-  ),
-  enableSorting: false
-}
+    columnHelper.accessor('totalSales', {
+      header: 'Terjual',
+      cell: ({ row }) => <Typography>{row.original.totalSales}</Typography>
+    }),
+    columnHelper.accessor('totalStockOut', {
+      header: 'Stok Keluar',
+      cell: ({ row }) => <Typography>{row.original.totalStockOut}</Typography>
+    }),
+    columnHelper.accessor('totalHilang', {
+      header: 'Stok Hilang',
+      cell: ({ row }) => <Typography>{row.original.totalHilang}</Typography>
+    }),
+      {
+        id: 'actions',
+        header: 'Actions',
+        cell: ({ row }) => (
+          <div className='flex items-center'>
+            <IconButton 
+              onClick={() => router.push(`/${locale}/apps/barang/stok/${row.original.id}`)} 
+              title='Lihat Detail'
+            >
+              <i className='tabler-eye text-info' />
+            </IconButton>
+            <IconButton onClick={() => handleEdit(row.original)} title='Edit'>
+              <i className='tabler-edit text-textSecondary' />
+            </IconButton>
+            <IconButton onClick={() => handleDeleteClick(row.original)} title='Hapus'>
+              <i className='tabler-trash text-error' />
+            </IconButton>
+          </div>
+        ),
+        enableSorting: false
+      }
   ], [data])
 
   const table = useReactTable({
@@ -495,6 +570,7 @@ const fetchData = async () => {
         onSuccess={handleUpdateSuccess}
       />
       
+      {/* Delete Confirmation Dialog */}
       <Dialog
         open={deleteDialogOpen}
         onClose={cancelDelete}
@@ -543,6 +619,105 @@ const fetchData = async () => {
             startIcon={isDeleting ? <CircularProgress size={16} /> : <i className='tabler-trash' />}
           >
             {isDeleting ? 'Menghapus...' : 'Hapus'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Detail Dialog */}
+      <Dialog
+        open={detailDialogOpen}
+        onClose={() => setDetailDialogOpen(false)}
+        aria-labelledby="detail-dialog-title"
+        maxWidth="lg"
+        fullWidth
+        PaperProps={{
+          sx: {
+            minWidth: '800px',
+            maxWidth: '1200px'
+          }
+        }}
+      >
+        <DialogTitle id="detail-dialog-title" sx={{ pb: 2 }}>
+          <Box display="flex" alignItems="center">
+            <i className='tabler-list-details text-info text-xl mr-2' />
+            Detail Items - Stock Item ID: {selectedStockItemId}
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          {isLoadingDetails ? (
+            <Box display="flex" justifyContent="center" alignItems="center" py={4}>
+              <CircularProgress />
+              <Typography sx={{ ml: 2 }}>Memuat detail items...</Typography>
+            </Box>
+          ) : itemDetails.length === 0 ? (
+            <Typography textAlign="center" py={4}>
+              Tidak ada item ditemukan untuk stock item ini.
+            </Typography>
+          ) : (
+            <Box sx={{ maxHeight: '60vh', overflow: 'auto' }}>
+              <table className={tableStyles.table} style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Barcode</th>
+                    <th>Kode</th>
+                    <th>Jenis</th>
+                    <th>Kadar</th>
+                    <th>Berat (gram)</th>
+                    <th>Model</th>
+                    <th>Quantity</th>
+                    <th>Harga</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {itemDetails.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.barcode}</td>
+                      <td>
+                        <Typography fontWeight="medium">
+                          {item.code}
+                        </Typography>
+                      </td>
+                      <td>{item.item_type?.name}</td>
+                      <td>{item.kadar?.rate}</td>
+                      <td>{item.berat}</td>
+                      <td>{item.model}</td>
+                      <td>{item.quantity}</td>
+                      <td>
+                        <Typography color="primary" fontWeight="medium">
+                          Rp {item.price.toLocaleString('id-ID')}
+                        </Typography>
+                      </td>
+                      <td>
+                        <Box
+                          sx={{
+                            display: 'inline-block',
+                            px: 2,
+                            py: 0.5,
+                            borderRadius: 1,
+                            backgroundColor: item.status === 'active' ? 'success.light' : 'error.light',
+                            color: item.status === 'active' ? 'success.dark' : 'error.dark',
+                            fontSize: '0.75rem',
+                            fontWeight: 'bold'
+                          }}
+                        >
+                          {item.status}
+                        </Box>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button 
+            onClick={() => setDetailDialogOpen(false)}
+            variant='tonal'
+            size='medium'
+          >
+            Tutup
           </Button>
         </DialogActions>
       </Dialog>
