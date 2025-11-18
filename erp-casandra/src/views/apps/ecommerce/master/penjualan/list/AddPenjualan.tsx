@@ -18,7 +18,8 @@ import {
   FormControl,
   InputLabel,
   Select,
-  Divider
+  Divider,
+  Alert
 } from '@mui/material'
 import { useRouter } from 'next/navigation'
 import AddCustomerDrawer from '../../customers/AddCustomer'
@@ -87,6 +88,7 @@ type CartItem = {
 }
 
 // Di dalam komponen AddSaleForm, ganti bagian Search Stock Item dengan:
+// Di dalam komponen AddSaleForm, ganti bagian Search Stock Item dengan:
 const SearchStockItemSection = ({ 
   stockItems, 
   searchingItem, 
@@ -98,7 +100,11 @@ const SearchStockItemSection = ({
   searchStockItem: (search: string) => void
   addToCart: (item: StockItem) => void
 }) => {
+  const [scanError, setScanError] = useState<string | null>(null)
+
   const handleScanResult = (barcode: string) => {
+    setScanError(null)
+    
     // Cari item berdasarkan barcode yang di-scan
     const foundItem = stockItems.find(item => item.barcode === barcode)
     if (foundItem) {
@@ -106,8 +112,20 @@ const SearchStockItemSection = ({
     } else {
       // Jika tidak ditemukan di cache, cari via API
       searchStockItem(barcode)
-      // Note: Item akan otomatis ditambahkan ketika searchStockItem berhasil
-      // karena hasil search akan update stockItems
+      
+      // Tampilkan pesan bahwa sedang mencari
+      setScanError(`Barcode ${barcode} tidak ditemukan. Mencari...`)
+      
+      // Cek kembali setelah pencarian selesai (dengan timeout sederhana)
+      setTimeout(() => {
+        const foundAfterSearch = stockItems.find(item => item.barcode === barcode)
+        if (foundAfterSearch) {
+          addToCart(foundAfterSearch)
+          setScanError(null)
+        } else {
+          setScanError(`Barcode ${barcode} tidak ditemukan dalam sistem.`)
+        }
+      }, 1000)
     }
   }
 
@@ -117,13 +135,25 @@ const SearchStockItemSection = ({
         <Typography variant='h6' gutterBottom>
           Tambah Item
         </Typography>
+        
+        {/* Error message dari scan */}
+        {scanError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setScanError(null)}>
+            {scanError}
+          </Alert>
+        )}
+
         <Grid container spacing={2} alignItems="flex-end">
           <Grid item xs={12} md={6}>
             <Autocomplete
               options={stockItems}
               getOptionLabel={(option) => `${option.barcode} - ${option.code} (${option.item_type.name})`}
               loading={searchingItem}
-              onInputChange={(_, value) => searchStockItem(value)}
+              onInputChange={(_, value) => {
+                if (value) {
+                  searchStockItem(value)
+                }
+              }}
               onChange={(_, value) => {
                 if (value) {
                   addToCart(value)
@@ -165,7 +195,6 @@ const SearchStockItemSection = ({
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', height: '100%' }}>
               <QRScannerButton onScanResult={handleScanResult} />
               <Typography variant='body2' color='textSecondary'>
-                atau scan barcode
               </Typography>
             </Box>
           </Grid>

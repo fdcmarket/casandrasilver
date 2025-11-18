@@ -97,7 +97,7 @@ export default function PrintSalePage({ id }: { id: string }) {
     return terbilang.replace(/\s+/g, ' ').trim()
   }
 
-  const buildPrintHTML = (data: SaleData) => {
+  const buildSingleItemHTML = (data: SaleData, item: SaleItem, itemIndex: number) => {
     const css = `
     <style>
       @page { 
@@ -119,6 +119,7 @@ export default function PrintSalePage({ id }: { id: string }) {
         padding: 10mm;
         border: 2px solid #333;
         position: relative;
+        page-break-after: always;
       }
       .header {
         text-align: center;
@@ -173,7 +174,7 @@ export default function PrintSalePage({ id }: { id: string }) {
         padding-bottom: 1mm;
         border-bottom: 1px solid #ddd;
       }
-      .items-container {
+      .item-container {
         margin-bottom: 6mm;
       }
       .item-card {
@@ -301,6 +302,17 @@ export default function PrintSalePage({ id }: { id: string }) {
         text-align: center;
         padding: 2mm;
       }
+      .item-number {
+        position: absolute;
+        top: 10mm;
+        right: 10mm;
+        background: #b88746;
+        color: white;
+        padding: 2mm 4mm;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 12px;
+      }
       @media print {
         body {
           margin: 0;
@@ -317,24 +329,23 @@ export default function PrintSalePage({ id }: { id: string }) {
     </style>
     `
   
-    const totalBerat = data.items.reduce((sum, item) => sum + (Number(item.item.stockItem.berat) * item.quantity), 0)
-    const totalOngkos = data.items.reduce((sum, item) => sum + (Number(item.cutting_fee) * item.quantity), 0)
-    const totalHarga = data.items.reduce((sum, item) => sum + (Number(item.price) * Number(item.item.stockItem.berat) * item.quantity), 0)
-    const totalDiskon = data.items.reduce((sum, item) => sum + Number(item.discount_item || 0), 0)
-    const totalBayar = Number(data.totalPrice)
-
     const getImageUrl = (imagePath: string | null) => {
       if (!imagePath) return null
-      // Jika imagePath sudah full URL
       if (imagePath.startsWith('http')) return imagePath
-      // Jika relative path, tambahkan base URL
       return `${window.location.origin}${imagePath}`
     }
 
-    const itemsDetails = data.items.map((item, index) => {
-      const imageUrl = getImageUrl(item.item.image)
-      
-      return `
+    const imageUrl = getImageUrl(item.item.image)
+    
+    // Hitung subtotal untuk item ini saja
+    const berat = Number(item.item.stockItem.berat)
+    const hargaPerGram = Number(item.price)
+    const ongkos = Number(item.cutting_fee)
+    const diskon = Number(item.discount_item || 0)
+    const subtotalSebelumDiskon = (hargaPerGram * berat * item.quantity) + (ongkos * item.quantity)
+    const subtotalSetelahDiskon = subtotalSebelumDiskon - diskon
+
+    const itemDetails = `
       <div class="item-card">
         <div class="item-image">
           ${imageUrl ? 
@@ -353,33 +364,29 @@ export default function PrintSalePage({ id }: { id: string }) {
           </div>
           <div class="item-row">
             <div class="item-label">Berat</div>
-            <div class="item-value">: ${Number(item.item.stockItem.berat)} gram</div>
+            <div class="item-value">: ${berat} gram</div>
           </div>
           <div class="item-row">
             <div class="item-label">Harga</div>
-            <div class="item-value">: ${formatCurrency(item.price)}/gram</div>
-          </div>
-          <div class="item-row">
-            <div class="item-label">Sub Total</div>
-            <div class="item-value">: ${formatCurrency(Number(item.price) * Number(item.item.stockItem.berat) * item.quantity)}</div>
+            <div class="item-value">: ${formatCurrency(hargaPerGram)}/gram</div>
           </div>
           <div class="item-row">
             <div class="item-label">Ongkos</div>
-            <div class="item-value">: ${formatCurrency(item.cutting_fee)}</div>
+            <div class="item-value">: ${formatCurrency(ongkos)}</div>
           </div>
           <div class="item-row">
             <div class="item-label">Kode</div>
             <div class="item-value">: ${item.item.stockItem.code}</div>
           </div>
-          ${item.discount_item && Number(item.discount_item) > 0 ? `
+          ${diskon > 0 ? `
           <div class="item-row">
             <div class="item-label">Diskon</div>
-            <div class="item-value">: - ${formatCurrency(item.discount_item)}</div>
+            <div class="item-value">: - ${formatCurrency(diskon)}</div>
           </div>
           ` : ''}
         </div>
       </div>
-    `}).join('')
+    `
 
     return `
     <!doctype html>
@@ -392,6 +399,8 @@ export default function PrintSalePage({ id }: { id: string }) {
       <div class="print-date">Dicetak: ${new Date().toLocaleDateString('id-ID')}</div>
       
       <div class="nota-container">
+        <div class="item-number">Item ${itemIndex + 1} dari ${data.items.length}</div>
+        
         <div class="header">
           <div class="store-name">CASANDRA</div>
           <div class="address">Jl. Pramuka Komp. Ruko IBC C3</div>
@@ -411,40 +420,40 @@ export default function PrintSalePage({ id }: { id: string }) {
 
         <div class="section-title">DATA BARANG</div>
 
-        <div class="items-container">
-          ${itemsDetails}
+        <div class="item-container">
+          ${itemDetails}
         </div>
 
         <div class="divider"></div>
 
         <div class="summary-section">
           <div class="summary-row">
-            <span>Total Berat:</span>
-            <span>${totalBerat.toFixed(2)} gram</span>
+            <span>Berat:</span>
+            <span>${berat} gram</span>
           </div>
           <div class="summary-row">
-            <span>Total Harga:</span>
-            <span>${formatCurrency(totalHarga)}</span>
+            <span>Harga:</span>
+            <span>${formatCurrency(hargaPerGram * berat)}</span>
           </div>
           <div class="summary-row">
-            <span>Total Ongkos:</span>
-            <span>${formatCurrency(totalOngkos)}</span>
+            <span>Ongkos:</span>
+            <span>${formatCurrency(ongkos)}</span>
           </div>
-          ${totalDiskon > 0 ? `
+          ${diskon > 0 ? `
           <div class="summary-row">
-            <span>Total Diskon:</span>
-            <span>- ${formatCurrency(totalDiskon)}</span>
+            <span>Diskon:</span>
+            <span>- ${formatCurrency(diskon)}</span>
           </div>
           ` : ''}
           <div class="summary-row total-row">
-            <span>TOTAL BAYAR:</span>
-            <span>${formatCurrency(totalBayar)}</span>
+            <span>SUBTOTAL:</span>
+            <span>${formatCurrency(subtotalSetelahDiskon)}</span>
           </div>
         </div>
 
         <div class="terbilang">
           <strong>Terbilang:</strong><br/>
-          "${numberToTerbilang(Math.floor(totalBayar))} Rupiah"
+          "${numberToTerbilang(Math.floor(subtotalSetelahDiskon))} Rupiah"
         </div>
 
         <div class="note">
@@ -457,65 +466,48 @@ export default function PrintSalePage({ id }: { id: string }) {
         </div>
 
         <div class="footer">
-          <div class="barcode">*${data.code}*</div>
+          <div class="barcode">*${data.code}-${itemIndex + 1}*</div>
           Terima kasih atas kepercayaan Anda
         </div>
       </div>
-
-      <script>
-        window.onload = function() {
-          // Preload images untuk memastikan gambar tercetak
-          const images = document.querySelectorAll('img');
-          let loadedCount = 0;
-          const totalImages = images.length;
-          
-          if (totalImages === 0) {
-            setTimeout(function() {
-              window.print();
-            }, 1000);
-            return;
-          }
-          
-          images.forEach(img => {
-            if (img.complete) {
-              loadedCount++;
-            } else {
-              img.onload = function() {
-                loadedCount++;
-                if (loadedCount === totalImages) {
-                  setTimeout(function() {
-                    window.print();
-                  }, 1000);
-                }
-              }
-              img.onerror = function() {
-                loadedCount++;
-                if (loadedCount === totalImages) {
-                  setTimeout(function() {
-                    window.print();
-                  }, 1000);
-                }
-              }
-            }
-          });
-          
-          // Fallback jika ada gambar yang tidak trigger event
-          setTimeout(function() {
-            window.print();
-          }, 3000);
-        }
-      </script>
     </body>
     </html>
     `
   }
 
-  const handlePrint = () => {
+  const buildAllItemsHTML = (data: SaleData) => {
+    let allHTML = ''
+    
+    data.items.forEach((item, index) => {
+      allHTML += buildSingleItemHTML(data, item, index)
+    })
+    
+    return allHTML
+  }
+
+  const handlePrintAllItems = () => {
     if (!saleData) return
-    const html = buildPrintHTML(saleData)
+    const html = buildAllItemsHTML(saleData)
     const w = window.open('', '_blank', 'width=800,height=600')
     w?.document.write(html)
     w?.document.close()
+    
+    // Auto print setelah semua gambar load
+    setTimeout(() => {
+      w?.print()
+    }, 2000)
+  }
+
+  const handlePrintSingleItem = (itemIndex: number) => {
+    if (!saleData) return
+    const html = buildSingleItemHTML(saleData, saleData.items[itemIndex], itemIndex)
+    const w = window.open('', '_blank', 'width=800,height=600')
+    w?.document.write(html)
+    w?.document.close()
+    
+    setTimeout(() => {
+      w?.print()
+    }, 2000)
   }
 
   if (isLoading)
@@ -541,9 +533,29 @@ export default function PrintSalePage({ id }: { id: string }) {
         <Typography variant="body2" mb={2}>
           Nomor Nota: <strong>{saleData.code}</strong> — Customer: <strong>{saleData.customer.name}</strong>
         </Typography>
-        <Button variant="contained" onClick={handlePrint}>
-          Cetak Nota B5
-        </Button>
+        
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+          <Button variant="contained" onClick={handlePrintAllItems}>
+            Cetak Semua Item ({saleData.items.length})
+          </Button>
+        </Box>
+
+        <Typography variant="h6" gutterBottom>
+          Cetak Per Item:
+        </Typography>
+        
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          {saleData.items.map((item, index) => (
+            <Button 
+              key={item.id}
+              variant="outlined" 
+              size="small"
+              onClick={() => handlePrintSingleItem(index)}
+            >
+              Item {index + 1}
+            </Button>
+          ))}
+        </Box>
       </Card>
     </Box>
   )
