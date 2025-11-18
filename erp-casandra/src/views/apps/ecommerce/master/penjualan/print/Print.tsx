@@ -33,7 +33,7 @@ interface SaleData {
   discount: string
   created_at: string
   user: { id: string; name: string; email: string }
-  customer: { id: string; name: string; phone: string; type: { id: string; name: string } }
+  customer: { id: string; name: string; phone: string; type: { id: string; name: string } } | null
   items: SaleItem[]
 }
 
@@ -165,6 +165,15 @@ export default function PrintSalePage({ id }: { id: string }) {
         font-size: 14px;
         color: #333;
         margin-bottom: 1mm;
+      }
+      .no-customer-info {
+        margin-bottom: 6mm;
+        font-size: 11px;
+        background: #fff3cd;
+        padding: 3mm;
+        border-radius: 4px;
+        border-left: 4px solid #ffc107;
+        color: #856404;
       }
       .section-title {
         font-weight: bold;
@@ -345,6 +354,21 @@ export default function PrintSalePage({ id }: { id: string }) {
     const subtotalSebelumDiskon = (hargaPerGram * berat * item.quantity) + (ongkos * item.quantity)
     const subtotalSetelahDiskon = subtotalSebelumDiskon - diskon
 
+    // Customer info section
+    const customerInfoHTML = data.customer ? `
+      <div class="customer-info">
+        <div><strong>KEPADA:</strong></div>
+        <div class="customer-name">${data.customer.name}</div>
+        <div>Telp: ${data.customer.phone || '-'}</div>
+        ${data.customer.type ? `<div>Tipe: ${data.customer.type.name}</div>` : ''}
+      </div>
+    ` : `
+      <div class="no-customer-info">
+        <div><strong>KEPADA:</strong></div>
+        <div>UMUM (Tidak ada data customer)</div>
+      </div>
+    `
+
     const itemDetails = `
       <div class="item-card">
         <div class="item-image">
@@ -412,11 +436,7 @@ export default function PrintSalePage({ id }: { id: string }) {
           <div><strong>TANGGAL</strong> : ${formatDate(data.date)}</div>
         </div>
 
-        <div class="customer-info">
-          <div><strong>KEPADA:</strong></div>
-          <div class="customer-name">${data.customer.name}</div>
-          <div>Telp: ${data.customer.phone || '-'}</div>
-        </div>
+        ${customerInfoHTML}
 
         <div class="section-title">DATA BARANG</div>
 
@@ -531,7 +551,8 @@ export default function PrintSalePage({ id }: { id: string }) {
           Cetak Nota Penjualan
         </Typography>
         <Typography variant="body2" mb={2}>
-          Nomor Nota: <strong>{saleData.code}</strong> — Customer: <strong>{saleData.customer.name}</strong>
+          Nomor Nota: <strong>{saleData.code}</strong> — 
+          Customer: <strong>{saleData.customer ? saleData.customer.name : 'UMUM'}</strong>
         </Typography>
         
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>

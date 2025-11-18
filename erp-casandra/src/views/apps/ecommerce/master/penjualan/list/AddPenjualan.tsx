@@ -88,7 +88,6 @@ type CartItem = {
 }
 
 // Di dalam komponen AddSaleForm, ganti bagian Search Stock Item dengan:
-// Di dalam komponen AddSaleForm, ganti bagian Search Stock Item dengan:
 const SearchStockItemSection = ({ 
   stockItems, 
   searchingItem, 
@@ -260,6 +259,21 @@ const AddSaleForm = () => {
       setValue('bankId', '')
     }
   }, [watchPaymentTypeId, paymentTypes])
+
+  // Auto-set paidAmount when cart changes or payment type changes
+  useEffect(() => {
+    const { totalAfterDiscount } = calculateTotals()
+    
+    // Jika bukan transfer, otomatis set paidAmount sama dengan totalAfterDiscount
+    if (selectedPaymentType && !selectedPaymentType.isTransfer) {
+      setValue('paidAmount', totalAfterDiscount)
+    }
+    
+    // Jika cart kosong, reset paidAmount
+    if (cart.length === 0) {
+      setValue('paidAmount', 0)
+    }
+  }, [cart, selectedPaymentType, setValue])
 
   const fetchData = async () => {
     setLoading(true)
@@ -456,6 +470,13 @@ const AddSaleForm = () => {
       }
     }
 
+    // Validasi jumlah bayar
+    const { totalAfterDiscount } = calculateTotals()
+    if (data.paidAmount < totalAfterDiscount) {
+      alert(`Jumlah bayar (Rp ${data.paidAmount.toLocaleString('id-ID')}) kurang dari total yang harus dibayar (Rp ${totalAfterDiscount.toLocaleString('id-ID')})`)
+      return
+    }
+
     try {
       const payload = {
         ...data,
@@ -648,15 +669,13 @@ const AddSaleForm = () => {
           </CardContent>
         </Card>
 
-
-          {/* Search Stock Item */}
-
-          <SearchStockItemSection 
-            stockItems={stockItems}
-            searchingItem={searchingItem}
-            searchStockItem={searchStockItem}
-            addToCart={addToCart}
-          />
+        {/* Search Stock Item */}
+        <SearchStockItemSection 
+          stockItems={stockItems}
+          searchingItem={searchingItem}
+          searchStockItem={searchStockItem}
+          addToCart={addToCart}
+        />
 
         {/* Cart Items */}
         {cart.length > 0 && (
@@ -676,7 +695,6 @@ const AddSaleForm = () => {
                 ))}
               </Box>
               
-
               {/* Total Summary */}
               <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
                 <Typography variant='h6'>Total</Typography>
@@ -698,8 +716,8 @@ const AddSaleForm = () => {
           </Card>
         )}
 
-                {/* Payment Section */}
-                <Card sx={{ mb: 3 }}>
+        {/* Payment Section */}
+        <Card sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant='h6' gutterBottom>
               Informasi Pembayaran
@@ -764,6 +782,7 @@ const AddSaleForm = () => {
                       label='Jumlah Bayar (Rp)'
                       fullWidth
                       inputProps={{ min: 0 }}
+                      // Otomatis terisi untuk non-transfer, editable untuk transfer
                       value={
                         selectedPaymentType && !selectedPaymentType.isTransfer
                           ? totalAfterDiscount
@@ -771,13 +790,17 @@ const AddSaleForm = () => {
                       }
                       disabled={selectedPaymentType && !selectedPaymentType.isTransfer}
                       onChange={(e) => {
-                        if (selectedPaymentType?.isTransfer) {
-                          field.onChange(e)
-                          if (e.target.value && Number(e.target.value) > 0) {
-                            setValue('paymentDate', new Date().toISOString().split('T')[0])
-                          }
+                        const value = Number(e.target.value) || 0
+                        field.onChange(value)
+                        if (value > 0) {
+                          setValue('paymentDate', new Date().toISOString().split('T')[0])
                         }
                       }}
+                      helperText={
+                        selectedPaymentType && !selectedPaymentType.isTransfer 
+                          ? "Otomatis terisi sesuai total" 
+                          : "Masukkan jumlah pembayaran"
+                      }
                     />
                   )}
                 />
@@ -816,8 +839,6 @@ const AddSaleForm = () => {
             </Grid>
           </CardContent>
         </Card>
-
-        
 
         <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
           <Button 
