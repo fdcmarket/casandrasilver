@@ -28,6 +28,8 @@ import { i18n } from '@configs/i18n'
 import { getDictionary } from '@/utils/getDictionary'
 import { getMode, getSystemMode } from '@core/utils/serverHelpers'
 
+import BottomNav from '@components/layout/vertical/ButtomNav'
+
 const Layout = async ({ children, params }: ChildrenType & { params: { lang: Locale } }) => {
   // Vars
   const direction = i18n.langDirection[params.lang]
@@ -62,6 +64,10 @@ const Layout = async ({ children, params }: ChildrenType & { params: { lang: Loc
           >
             <i className='tabler-arrow-up' />
           </Button>
+
+          {/* ★★★★★ BOTTOM NAV ADA DI SINI ★★★★★ */}
+          <BottomNav />
+          {/* ★★★★★ END ★★★★★ */}
         </ScrollToTop>
         <Customizer dir={direction} />
       </AuthGuard>
