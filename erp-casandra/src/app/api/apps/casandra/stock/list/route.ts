@@ -160,7 +160,7 @@ export async function GET(request: NextRequest) {
         .reduce((sum, item) => sum + 1, 0)
 
       // Total quantity adalah semua item yang masih aktif
-      const totalQuantity = totalStok
+      const totalQuantity = totalStok + totalHilang + totalStockOut + totalSales;
 
       // Jumlah total records items
       const itemCount = items.length

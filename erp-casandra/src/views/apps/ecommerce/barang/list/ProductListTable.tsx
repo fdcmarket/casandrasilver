@@ -310,8 +310,12 @@ const ProductListTable = () => {
       )
     }),
     columnHelper.accessor('totalQuantity', {
-      header: 'Stok',
+      header: 'Stok Masuk',
       cell: ({ row }) => <Typography>{row.original.totalQuantity}</Typography>
+    }),
+    columnHelper.accessor('totalStok', {
+      header: 'Stok',
+      cell: ({ row }) => <Typography>{row.original.totalStok}</Typography>
     }),
     columnHelper.accessor('totalSales', {
       header: 'Terjual',

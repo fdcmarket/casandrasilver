@@ -82,10 +82,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { name, email, password, roleId } = body
+    const { name, email, password, role_id } = body
 
     // Validation
-    if (!name || !email || !password || !roleId) {
+    if (!name || !email || !password || !role_id) {
       return NextResponse.json(
         { success: false, error: 'All fields are required' },
         { status: 400 }
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
         name,
         email,
         password: hashedPassword,
-        roleId
+        roleId: role_id
       },
       include: {
         role: {

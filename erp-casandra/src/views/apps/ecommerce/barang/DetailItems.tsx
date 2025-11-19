@@ -120,7 +120,7 @@ const getStatusVariant = (status: string) => {
 const getStatusLabel = (status: string) => {
   switch (status) {
     case 'stok':
-      return 'Stok'
+      return 'Tersedia'
     case 'barang_terjual':
       return 'Terjual'
     case 'stok_keluar':
@@ -137,7 +137,7 @@ const getStatusLabel = (status: string) => {
 // Options untuk status filter
 const statusOptions = [
   { value: '', label: 'Semua Status' },
-  { value: 'stok', label: 'Stok' },
+  { value: 'stok', label: 'Tersedia' },
   { value: 'barang_terjual', label: 'Terjual' },
   { value: 'stok_keluar', label: 'Stok Keluar' },
   { value: 'barang_hilang', label: 'Hilang' },

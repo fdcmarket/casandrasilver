@@ -61,7 +61,9 @@ model Role {
 
   users     User[]
   roleMenus RoleMenu[]
-
+  created_at DateTime    @default(now())
+  updated_at DateTime?   @updatedAt
+  deleted_at DateTime?
   @@map("roles")
 }
 
@@ -71,6 +73,9 @@ model Menu {
   path      String
   icon      String?
   roleMenus RoleMenu[]
+  created_at DateTime    @default(now())
+  updated_at DateTime?   @updatedAt
+  deleted_at DateTime?
 
   @@map("menus")
 }

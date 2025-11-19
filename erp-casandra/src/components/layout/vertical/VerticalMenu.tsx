@@ -159,7 +159,7 @@ const VerticalMenu = ({ dictionary, scrollMenu }: Props) => {
           <MenuItem href='/pengaturan/toko' icon={<i className='tabler-building-store' />}>
             Pengaturan Toko
           </MenuItem>
-          <MenuItem href='/pengaturan/pengguna' icon={<i className='tabler-user-plus' />}>
+          <MenuItem href='/apps/casandra/user' icon={<i className='tabler-user-plus' />}>
             Manajemen Pengguna
           </MenuItem>
           <MenuItem href='/pengaturan/menu' icon={<i className='tabler-settings' />}>

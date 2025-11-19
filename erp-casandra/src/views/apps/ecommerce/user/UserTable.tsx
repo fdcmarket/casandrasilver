@@ -25,6 +25,13 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
 
+// Tambahkan import untuk Drawer
+import Drawer from '@mui/material/Drawer'
+import FormControl from '@mui/material/FormControl'
+import InputLabel from '@mui/material/InputLabel'
+import OutlinedInput from '@mui/material/OutlinedInput'
+import FormHelperText from '@mui/material/FormHelperText'
+
 type User = {
   id: string
   name: string
@@ -53,6 +60,14 @@ type Role = {
   name: string
 }
 
+type CreateUserRequest = {
+  name: string
+  email: string
+  role_id: string
+  password: string
+  password_confirmation: string
+}
+
 const columnHelper = createColumnHelper<User>()
 
 const UserListTable = () => {
@@ -74,14 +89,25 @@ const UserListTable = () => {
   const [filterValue, setFilterValue] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
 
+  // State untuk Add User Drawer
+  const [addDrawerOpen, setAddDrawerOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formData, setFormData] = useState<CreateUserRequest>({
+    name: '',
+    email: '',
+    role_id: '',
+    password: '',
+    password_confirmation: ''
+  })
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof CreateUserRequest, string>>>({})
+
   const { lang: locale } = useParams()
   const router = useRouter()
 
-  // Fetch roles for filter
+  // Fetch roles untuk filter dan form
   const fetchRoles = async () => {
     try {
-      // Anda perlu menyesuaikan endpoint ini sesuai dengan API roles Anda
-      const res = await fetch('/api/roles')
+      const res = await fetch('/api/apps/casandra/roles/options')
       const json = await res.json()
       if (json.success) {
         setRoles(json.data)
@@ -102,7 +128,7 @@ const UserListTable = () => {
         ...(roleFilter && { role: roleFilter })
       })
 
-      const res = await fetch(`/api/users?${params}`)
+      const res = await fetch(`/api/apps/casandra/users?${params}`)
       const json: UserResponse = await res.json()
 
       if (json.success) {
@@ -146,7 +172,7 @@ const UserListTable = () => {
     if (!userToDelete) return
     setIsDeleting(true)
     try {
-      const res = await fetch(`/api/users/${userToDelete.id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/apps/casandra/users/${userToDelete.id}`, { method: 'DELETE' })
       const result = await res.json()
       if (result.success) {
         fetchData()
@@ -166,6 +192,111 @@ const UserListTable = () => {
   const cancelDelete = () => {
     setDeleteDialogOpen(false)
     setUserToDelete(null)
+  }
+
+  // Fungsi untuk Add User Drawer
+  const openAddDrawer = () => {
+    setAddDrawerOpen(true)
+    setFormErrors({})
+  }
+
+  const closeAddDrawer = () => {
+    setAddDrawerOpen(false)
+    setFormData({
+      name: '',
+      email: '',
+      role_id: '',
+      password: '',
+      password_confirmation: ''
+    })
+    setFormErrors({})
+  }
+
+  const handleInputChange = (field: keyof CreateUserRequest) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: event.target.value
+    }))
+    // Clear error ketika user mulai mengetik
+    if (formErrors[field]) {
+      setFormErrors(prev => ({
+        ...prev,
+        [field]: ''
+      }))
+    }
+  }
+
+  const validateForm = (): boolean => {
+    const errors: Partial<Record<keyof CreateUserRequest, string>> = {}
+
+    if (!formData.name.trim()) {
+      errors.name = 'Nama wajib diisi'
+    }
+
+    if (!formData.email.trim()) {
+      errors.email = 'Email wajib diisi'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errors.email = 'Format email tidak valid'
+    }
+
+    if (!formData.role_id) {
+      errors.role_id = 'Role wajib dipilih'
+    }
+
+    if (!formData.password) {
+      errors.password = 'Password wajib diisi'
+    } else if (formData.password.length < 6) {
+      errors.password = 'Password minimal 6 karakter'
+    }
+
+    if (!formData.password_confirmation) {
+      errors.password_confirmation = 'Konfirmasi password wajib diisi'
+    } else if (formData.password !== formData.password_confirmation) {
+      errors.password_confirmation = 'Konfirmasi password tidak sama'
+    }
+
+    setFormErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    
+    if (!validateForm()) {
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const res = await fetch('/api/apps/casandra/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+      })
+
+      const result = await res.json()
+
+      if (result.success) {
+        // Refresh data dan tutup drawer
+        fetchData()
+        closeAddDrawer()
+        alert('User berhasil ditambahkan')
+      } else {
+        // Handle error dari server
+        if (result.errors) {
+          setFormErrors(result.errors)
+        } else {
+          alert('Gagal menambahkan user: ' + (result.error || 'Unknown error'))
+        }
+      }
+    } catch (error) {
+      console.error('Error creating user:', error)
+      alert('Terjadi kesalahan saat menambahkan user')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const columns = useMemo(() => [
@@ -275,217 +406,333 @@ const UserListTable = () => {
   })
 
   return (
-    <Card>
-      <CardHeader title='Manajemen User' />
-      <CardHeader title='Filters' />
-      <div className='flex flex-col gap-4 p-6'>
-        {/* Global Search */}
-        <div className='flex items-center gap-4'>
-          <CustomTextField
-            fullWidth
-            value={globalFilter}
-            onChange={e => setGlobalFilter(e.target.value)}
-            placeholder='Cari nama atau email...'
-            onKeyPress={e => e.key === 'Enter' && fetchData()}
-          />
-          <Button variant='contained' onClick={fetchData}>
-            Cari
-          </Button>
-        </div>
-
-        {/* Advanced Filters */}
-        <div className='flex flex-col gap-4 md:flex-row md:items-end'>
-          <div className='flex flex-1 flex-col gap-4 md:flex-row'>
-            <CustomTextField
-              select
-              label='Role'
-              value={roleFilter}
-              onChange={e => setRoleFilter(e.target.value)}
-              className='min-w-[150px]'
-            >
-              <MenuItem value=''>Semua Role</MenuItem>
-              {roles.map(role => (
-                <MenuItem key={role.id} value={role.name}>
-                  {role.name}
-                </MenuItem>
-              ))}
-            </CustomTextField>
-
-            <CustomTextField
-              select
-              label='Filter Berdasarkan'
-              value={filterField}
-              onChange={e => setFilterField(e.target.value)}
-              className='min-w-[150px]'
-            >
-              <MenuItem value='name'>Nama</MenuItem>
-              <MenuItem value='email'>Email</MenuItem>
-              <MenuItem value='role.name'>Role</MenuItem>
-            </CustomTextField>
-
-            <CustomTextField
-              select
-              label='Operator'
-              value={filterOperator}
-              onChange={e => setFilterOperator(e.target.value)}
-              className='min-w-[150px]'
-            >
-              <MenuItem value='contains'>Mengandung Kata</MenuItem>
-              <MenuItem value='startsWith'>Diawali Dengan</MenuItem>
-              <MenuItem value='equals'>Sama Dengan</MenuItem>
-            </CustomTextField>
-
+    <>
+      <Card>
+        <CardHeader title='Manajemen User' />
+        <CardHeader title='Filters' />
+        <div className='flex flex-col gap-4 p-6'>
+          {/* Global Search */}
+          <div className='flex items-center gap-4'>
             <CustomTextField
               fullWidth
-              label='Nilai Filter'
-              value={filterValue}
-              onChange={e => setFilterValue(e.target.value)}
-              onKeyPress={e => e.key === 'Enter' && handleFilterApply()}
-              placeholder='Masukkan nilai filter...'
+              value={globalFilter}
+              onChange={e => setGlobalFilter(e.target.value)}
+              placeholder='Cari nama atau email...'
+              onKeyPress={e => e.key === 'Enter' && fetchData()}
             />
-          </div>
-
-          <div className='flex gap-2'>
-            <Button variant='contained' onClick={handleFilterApply}>
-              Terapkan Filter
-            </Button>
-            <Button variant='tonal' onClick={handleFilterReset}>
-              Reset
+            <Button variant='contained' onClick={fetchData}>
+              Cari
             </Button>
           </div>
-        </div>
-      </div>
-      <Divider />
 
-      {/* Action Buttons */}
-      <div className='flex flex-wrap items-center justify-between gap-4 p-6'>
-        <div className='flex items-center gap-4'>
-          <CustomTextField
-            select
-            value={table.getState().pagination.pageSize}
-            onChange={e => table.setPageSize(Number(e.target.value))}
-            className='w-[120px]'
-          >
-            <MenuItem value='10'>10</MenuItem>
-            <MenuItem value='25'>25</MenuItem>
-            <MenuItem value='50'>50</MenuItem>
-          </CustomTextField>
-          
-          <Button
-            color='secondary'
-            variant='tonal'
-            startIcon={<i className='tabler-upload' />}
-          >
-            Export
-          </Button>
-
-          {Object.keys(rowSelection).length > 0 && (
-            <Button
-              color='error'
-              variant='tonal'
-              startIcon={<i className='tabler-trash' />}
-              onClick={() => {
-                // Handle bulk delete
-                const selectedUsers = table.getSelectedRowModel().rows.map(row => row.original)
-                if (selectedUsers.length > 0) {
-                  setUserToDelete(selectedUsers[0])
-                  setDeleteDialogOpen(true)
-                }
-              }}
-            >
-              Hapus {Object.keys(rowSelection).length} terpilih
-            </Button>
-          )}
-        </div>
-
-        <Button
-          variant='contained'
-          startIcon={<i className='tabler-plus' />}
-          onClick={() => router.push('/apps/user-management/users/add')}
-        >
-          Tambah User
-        </Button>
-      </div>
-      <Divider />
-
-      <div className='overflow-x-auto'>
-        <table className={tableStyles.table}>
-          <thead>
-            {table.getHeaderGroups().map(headerGroup => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map(header => (
-                  <th key={header.id}>
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                  </th>
+          {/* Advanced Filters */}
+          <div className='flex flex-col gap-4 md:flex-row md:items-end'>
+            <div className='flex flex-1 flex-col gap-4 md:flex-row'>
+              <CustomTextField
+                select
+                label='Role'
+                value={roleFilter}
+                onChange={e => setRoleFilter(e.target.value)}
+                className='min-w-[150px]'
+              >
+                <MenuItem value=''>Semua Role</MenuItem>
+                {roles.map(role => (
+                  <MenuItem key={role.id} value={role.name}>
+                    {role.name}
+                  </MenuItem>
                 ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr>
-                <td colSpan={columns.length} className='text-center py-8'>
-                  <CircularProgress />
-                </td>
-              </tr>
-            ) : table.getRowModel().rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className='text-center py-8'>
-                  Tidak ada data user yang ditemukan
-                </td>
-              </tr>
-            ) : (
-              table.getRowModel().rows.map(row => (
-                <tr key={row.id} className={row.getIsSelected() ? 'bg-actionSelected' : ''}>
-                  {row.getVisibleCells().map(cell => (
-                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+              </CustomTextField>
+
+              <CustomTextField
+                select
+                label='Filter Berdasarkan'
+                value={filterField}
+                onChange={e => setFilterField(e.target.value)}
+                className='min-w-[150px]'
+              >
+                <MenuItem value='name'>Nama</MenuItem>
+                <MenuItem value='email'>Email</MenuItem>
+                <MenuItem value='role.name'>Role</MenuItem>
+              </CustomTextField>
+
+              <CustomTextField
+                select
+                label='Operator'
+                value={filterOperator}
+                onChange={e => setFilterOperator(e.target.value)}
+                className='min-w-[150px]'
+              >
+                <MenuItem value='contains'>Mengandung Kata</MenuItem>
+                <MenuItem value='startsWith'>Diawali Dengan</MenuItem>
+                <MenuItem value='equals'>Sama Dengan</MenuItem>
+              </CustomTextField>
+
+              <CustomTextField
+                fullWidth
+                label='Nilai Filter'
+                value={filterValue}
+                onChange={e => setFilterValue(e.target.value)}
+                onKeyPress={e => e.key === 'Enter' && handleFilterApply()}
+                placeholder='Masukkan nilai filter...'
+              />
+            </div>
+
+            <div className='flex gap-2'>
+              <Button variant='contained' onClick={handleFilterApply}>
+                Terapkan Filter
+              </Button>
+              <Button variant='tonal' onClick={handleFilterReset}>
+                Reset
+              </Button>
+            </div>
+          </div>
+        </div>
+        <Divider />
+
+        {/* Action Buttons */}
+        <div className='flex flex-wrap items-center justify-between gap-4 p-6'>
+          <div className='flex items-center gap-4'>
+            <CustomTextField
+              select
+              value={table.getState().pagination.pageSize}
+              onChange={e => table.setPageSize(Number(e.target.value))}
+              className='w-[120px]'
+            >
+              <MenuItem value='10'>10</MenuItem>
+              <MenuItem value='25'>25</MenuItem>
+              <MenuItem value='50'>50</MenuItem>
+            </CustomTextField>
+            
+            <Button
+              color='secondary'
+              variant='tonal'
+              startIcon={<i className='tabler-upload' />}
+            >
+              Export
+            </Button>
+
+            {Object.keys(rowSelection).length > 0 && (
+              <Button
+                color='error'
+                variant='tonal'
+                startIcon={<i className='tabler-trash' />}
+                onClick={() => {
+                  const selectedUsers = table.getSelectedRowModel().rows.map(row => row.original)
+                  if (selectedUsers.length > 0) {
+                    setUserToDelete(selectedUsers[0])
+                    setDeleteDialogOpen(true)
+                  }
+                }}
+              >
+                Hapus {Object.keys(rowSelection).length} terpilih
+              </Button>
+            )}
+          </div>
+
+          <Button
+            variant='contained'
+            startIcon={<i className='tabler-plus' />}
+            onClick={openAddDrawer}
+          >
+            Tambah User
+          </Button>
+        </div>
+        <Divider />
+
+        <div className='overflow-x-auto'>
+          <table className={tableStyles.table}>
+            <thead>
+              {table.getHeaderGroups().map(headerGroup => (
+                <tr key={headerGroup.id}>
+                  {headerGroup.headers.map(header => (
+                    <th key={header.id}>
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
                   ))}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={columns.length} className='text-center py-8'>
+                    <CircularProgress />
+                  </td>
+                </tr>
+              ) : table.getRowModel().rows.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className='text-center py-8'>
+                    Tidak ada data user yang ditemukan
+                  </td>
+                </tr>
+              ) : (
+                table.getRowModel().rows.map(row => (
+                  <tr key={row.id} className={row.getIsSelected() ? 'bg-actionSelected' : ''}>
+                    {row.getVisibleCells().map(cell => (
+                      <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      <TablePagination
-        component={() => (
-          <TablePaginationComponent
-            table={table}
-            totalCount={totalCount}
-            pageSize={paginationState.pageSize}
-            currentPage={paginationState.pageIndex + 1}
-            onPageChange={page => setPaginationState(prev => ({ ...prev, pageIndex: page - 1 }))}
-            onPageSizeChange={newSize => setPaginationState({ pageIndex: 0, pageSize: newSize })}
-            isLoading={isLoading}
-          />
-        )}
-        count={totalCount}
-        rowsPerPage={paginationState.pageSize}
-        page={paginationState.pageIndex}
-        onPageChange={(_, page) => setPaginationState(prev => ({ ...prev, pageIndex: page }))}
-      />
+        <TablePagination
+          component={() => (
+            <TablePaginationComponent
+              table={table}
+              totalCount={totalCount}
+              pageSize={paginationState.pageSize}
+              currentPage={paginationState.pageIndex + 1}
+              onPageChange={page => setPaginationState(prev => ({ ...prev, pageIndex: page - 1 }))}
+              onPageSizeChange={newSize => setPaginationState({ pageIndex: 0, pageSize: newSize })}
+              isLoading={isLoading}
+            />
+          )}
+          count={totalCount}
+          rowsPerPage={paginationState.pageSize}
+          page={paginationState.pageIndex}
+          onPageChange={(_, page) => setPaginationState(prev => ({ ...prev, pageIndex: page }))}
+        />
 
-      {/* Delete Dialog */}
-      <Dialog open={deleteDialogOpen} onClose={cancelDelete}>
-        <DialogTitle>Konfirmasi Hapus</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Apakah Anda yakin ingin menghapus user{" "}
-            <Typography component="span" fontWeight="bold">{userToDelete?.name}</Typography>?
-            <br />
-            <Typography component="span" color="error" fontSize="14px">
-              Tindakan ini tidak dapat dibatalkan.
+        {/* Delete Dialog */}
+        <Dialog open={deleteDialogOpen} onClose={cancelDelete}>
+          <DialogTitle>Konfirmasi Hapus</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              Apakah Anda yakin ingin menghapus user{" "}
+              <Typography component="span" fontWeight="bold">{userToDelete?.name}</Typography>?
+              <br />
+              <Typography component="span" color="error" fontSize="14px">
+                Tindakan ini tidak dapat dibatalkan.
+              </Typography>
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={cancelDelete} disabled={isDeleting}>Batal</Button>
+            <Button onClick={confirmDelete} color='error' variant='contained' disabled={isDeleting}>
+              {isDeleting ? 'Menghapus...' : 'Hapus'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </Card>
+
+      {/* Add User Drawer */}
+      <Drawer
+        anchor="right"
+        open={addDrawerOpen}
+        onClose={closeAddDrawer}
+        PaperProps={{
+          sx: { width: { xs: '100%', sm: 500 } }
+        }}
+      >
+        <Box className="flex flex-col h-full">
+          {/* Header */}
+          <Box className="flex items-center justify-between p-6 border-b">
+            <Typography variant="h5" component="h2">
+              Tambah User Baru
             </Typography>
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={cancelDelete} disabled={isDeleting}>Batal</Button>
-          <Button onClick={confirmDelete} color='error' variant='contained' disabled={isDeleting}>
-            {isDeleting ? 'Menghapus...' : 'Hapus'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Card>
+            <IconButton onClick={closeAddDrawer}>
+              <i className="tabler-x" />
+            </IconButton>
+          </Box>
+
+          {/* Form */}
+          <Box 
+            component="form" 
+            onSubmit={handleSubmit}
+            className="flex-1 overflow-y-auto p-6"
+          >
+            <div className="space-y-4">
+              {/* Nama */}
+              <CustomTextField
+                fullWidth
+                label="Nama"
+                value={formData.name}
+                onChange={handleInputChange('name')}
+                error={!!formErrors.name}
+                helperText={formErrors.name}
+                placeholder="Masukkan nama lengkap"
+              />
+
+              {/* Email */}
+              <CustomTextField
+                fullWidth
+                label="Email"
+                type="email"
+                value={formData.email}
+                onChange={handleInputChange('email')}
+                error={!!formErrors.email}
+                helperText={formErrors.email}
+                placeholder="Masukkan alamat email"
+              />
+
+              {/* Role */}
+              <CustomTextField
+                select
+                fullWidth
+                label="Role"
+                value={formData.role_id}
+                onChange={handleInputChange('role_id')}
+                error={!!formErrors.role_id}
+                helperText={formErrors.role_id}
+              >
+                <MenuItem value="">Pilih Role</MenuItem>
+                {roles.map(role => (
+                  <MenuItem key={role.id} value={role.id}>
+                    {role.name}
+                  </MenuItem>
+                ))}
+              </CustomTextField>
+
+              {/* Password */}
+              <CustomTextField
+                fullWidth
+                label="Password"
+                type="password"
+                value={formData.password}
+                onChange={handleInputChange('password')}
+                error={!!formErrors.password}
+                helperText={formErrors.password}
+                placeholder="Masukkan password"
+              />
+
+              {/* Confirm Password */}
+              <CustomTextField
+                fullWidth
+                label="Konfirmasi Password"
+                type="password"
+                value={formData.password_confirmation}
+                onChange={handleInputChange('password_confirmation')}
+                error={!!formErrors.password_confirmation}
+                helperText={formErrors.password_confirmation}
+                placeholder="Konfirmasi password"
+              />
+            </div>
+          </Box>
+
+          {/* Footer Actions */}
+          <Box className="flex gap-3 justify-end p-6 border-t">
+            <Button
+              variant="tonal"
+              onClick={closeAddDrawer}
+              disabled={isSubmitting}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="contained"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              startIcon={isSubmitting ? <CircularProgress size={16} /> : null}
+            >
+              {isSubmitting ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+    </>
   )
 }
 
