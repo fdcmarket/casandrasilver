@@ -10,12 +10,13 @@ async function main() {
   const hashedPassword = await bcrypt.hash('password123', 10)
 
   await prisma.role.createMany({
-    data: [{ name: 'owner' }, { name: 'admin' }, { name: 'operator' }],
+    data: [{ name: 'owner' }, { name: 'admin' }, { name: 'operator' }, { name: 'manager' }],
     skipDuplicates: true
   })
 
   const ownerRole = await prisma.role.findFirst({ where: { name: 'owner' } })
   const adminRole = await prisma.role.findFirst({ where: { name: 'admin' } })
+  const managerole = await prisma.role.findFirst({ where: { name: 'manager' } })
   const operatorRole = await prisma.role.findFirst({ where: { name: 'operator' } })
 
   await prisma.user.createMany({
