@@ -232,6 +232,17 @@ const VerticalMenu = ({ dictionary, scrollMenu }: Props) => {
             Laporan Pembayaran
           </MenuItem>
         </MenuSection>
+        
+         {/* Import */}
+         <SubMenu
+          label='import'
+          icon={<i className='tabler-file-import' />}
+        >
+          <MenuItem href='/apps/casandra/import/customer' icon={<i className='tabler-user-plus' />}>
+            Customer
+          </MenuItem>
+        </SubMenu>
+
       </Menu>
 
       {/* <Menu
