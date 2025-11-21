@@ -106,7 +106,7 @@ const ViewPurchasePage =  ({ id }: { id: string }) => {
         <Typography color='error' gutterBottom>
           {error || 'Data pembelian tidak ditemukan'}
         </Typography>
-        <Button variant='contained' onClick={() => router.push('/apps/casandra/transaksi/pembelian')}>
+        <Button variant='contained' onClick={() => router.push('/en/apps/casandra/transaksi/pembelian')}>
           Kembali ke Daftar
         </Button>
       </Box>
@@ -139,7 +139,7 @@ const ViewPurchasePage =  ({ id }: { id: string }) => {
           </Button>
           <Button
             variant='tonal'
-            onClick={() => router.push('/apps/casandra/transaksi/pembelian')}
+            onClick={() => router.push('/en/apps/casandra/transaksi/pembelian')}
           >
             Kembali
           </Button>

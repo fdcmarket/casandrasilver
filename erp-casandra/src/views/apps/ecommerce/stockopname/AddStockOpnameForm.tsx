@@ -164,7 +164,7 @@ const AddStockOpnameForm = ({ opnameId }: AddStockOpnameFormProps) =>  {
       const result = await res.json()
       if (result.success) {
         alert('Stock opname berhasil dibuat')
-        router.push('/apps/casandra/stok/stock-opname')
+        router.push('/en/apps/casandra/stok/stock-opname')
       } else {
         alert('Gagal: ' + result.error)
       }

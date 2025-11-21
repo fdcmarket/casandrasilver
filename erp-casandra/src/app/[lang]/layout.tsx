@@ -27,7 +27,7 @@ import Script from "next/script"
 export const metadata = {
   title: 'Casandra Silver',
   description:
-    'Vuexy - MUI Next.js Admin Dashboard Template - is the most developer friendly & highly customizable Admin Dashboard Template based on MUI v5.'
+    'erp Casandra Silver adalah sistem ERP open-source yang dirancang untuk membantu bisnis mengelola operasi mereka dengan efisien dan efektif.',
 }
 
 const RootLayout = ({ children, params }: ChildrenType & { params: { lang: Locale } }) => {

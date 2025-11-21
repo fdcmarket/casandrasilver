@@ -127,7 +127,7 @@ const ReferredUsersTable = ({ referralsData }: { referralsData?: ReferralsType[]
             <div className='flex flex-col items-start'>
               <Typography
                 component={Link}
-                href={getLocalizedUrl('/apps/ecommerce/customers/details/879861', locale as Locale)}
+                href={getLocalizedUrl('/en/apps/ecommerce/customers/details/879861', locale as Locale)}
                 color='text.primary'
                 className='font-medium hover:text-primary'
               >

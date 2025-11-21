@@ -9,6 +9,7 @@ export default function CustomerManagement() {
   const [importUserDialogOpen, setImportUserDialogOpen] = useState(false)
   const [importStockItemDialogOpen, setImportStockItemDialogOpen] = useState(false)
   const [importStockInboundDialogOpen, setImportStockInboundDialogOpen] = useState(false)
+  const [importStockInboundDetailsDialogOpen, setImportStockInboundDetailsDialogOpen] = useState(false)
 
   const handleImportSuccess = (module: string) => {
     // Refresh data setelah import berhasil
@@ -79,6 +80,22 @@ export default function CustomerManagement() {
         onClose={() => setImportStockInboundDialogOpen(false)}
         onSuccess={() => handleImportSuccess('stock-inbound')}
         module="stock-inbound"
+      />
+
+      <Button
+        variant="contained"
+        startIcon={<i className="tabler-upload" />}
+        onClick={() => setImportStockInboundDetailsDialogOpen(true)}
+        style={{ backgroundColor: '#1976d2', color: '#fff' }}
+      >
+        Import Stok Masuk Details
+      </Button>
+
+      <ImportExcel
+        open={importStockInboundDetailsDialogOpen}
+        onClose={() => setImportStockInboundDetailsDialogOpen(false)}
+        onSuccess={() => handleImportSuccess('stock-inbound-details')}
+        module="stock-inbound-details"
       />
     </div>
   )

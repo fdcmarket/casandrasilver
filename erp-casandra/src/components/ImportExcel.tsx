@@ -93,6 +93,8 @@ const getEndpoint = (module: string) => {
       return '/api/apps/casandra/import/stock-items'
     case 'stock-inbound':
       return '/api/apps/casandra/import/stock-inbound'
+    case 'stock-inbound-detail':
+      return '/api/apps/casandra/import/stock-inbound-details'
     default:
       return `/api/apps/casandra/import/${module}`
   }
@@ -156,6 +158,23 @@ const getEndpoint = (module: string) => {
           templateUrl: '/templates/import-stock-inbound-template.xlsx',
           requiresUserId: false
         }
+        case 'stock-inbound-detail':
+      return {
+        title: 'Stock Inbound Detail',
+        instructions: {
+          required: ['Barcode', 'No Faktur', 'Kode Barang'],
+          optional: ['Harga Jual', 'Ongkos', 'banyak', 'Cek', 'Terjual', 'ket', 'model'],
+          notes: [
+            'No Faktur: Akan digenerate menjadi TPJ + 6 digit (contoh: 1 → TPJ000001)',
+            'Kode Barang: Harus sesuai dengan kode di Stock Item',
+            'Harga Jual & Ongkos: Format currency "Rp40.000"',
+            'Cek & Terjual: TRUE/FALSE atau 1/0',
+            'Barcode: Harus unique'
+          ]
+        },
+        templateUrl: '/templates/import-stock-inbound-detail-template.xlsx',
+        requiresUserId: true
+      }
       default:
         return {
           title: module,
@@ -325,7 +344,7 @@ const getEndpoint = (module: string) => {
 
       <DialogActions>
         <Button onClick={handleClose} disabled={isImporting}>
-          Batal
+          Tutup
         </Button>
         <Button
           variant="contained"

@@ -148,7 +148,7 @@ const EditPurchasePage =  ({ id }: { id: string }) => {
         <Alert severity='error' sx={{ mb: 2 }}>
           {error || 'Data pembelian tidak ditemukan'}
         </Alert>
-        <Button variant='contained' onClick={() => router.push('/apps/casandra/transaksi/pembelian')}>
+        <Button variant='contained' onClick={() => router.push('/en/apps/casandra/transaksi/pembelian')}>
           Kembali ke Daftar
         </Button>
       </Box>

@@ -503,7 +503,7 @@ const AddSaleForm = () => {
 
       if (result.success) {
         alert('Penjualan berhasil dibuat')
-        router.push('/apps/casandra/transaksi/penjualan')
+        router.push('/en/apps/casandra/transaksi/penjualan')
       } else {
         alert('Gagal membuat penjualan: ' + result.error)
       }

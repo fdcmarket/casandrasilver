@@ -112,7 +112,7 @@ const PrintPurchasePage = () => {
         <Typography color='error' gutterBottom>
           Data pembelian tidak ditemukan
         </Typography>
-        <Button variant='contained' onClick={() => router.push('/apps/casandra/transaksi/pembelian')}>
+        <Button variant='contained' onClick={() => router.push('/en/apps/casandra/transaksi/pembelian')}>
           Kembali ke Daftar
         </Button>
       </Box>

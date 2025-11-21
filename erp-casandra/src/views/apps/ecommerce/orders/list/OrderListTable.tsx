@@ -195,7 +195,7 @@ const OrderListTable = ({ orderData }: { orderData?: OrderType[] }) => {
             <div className='flex flex-col'>
               <Typography
                 component={Link}
-                href={getLocalizedUrl('/apps/ecommerce/customers/details/879861', locale as Locale)}
+                href={getLocalizedUrl('/en/apps/ecommerce/customers/details/879861', locale as Locale)}
                 color='text.primary'
                 className='font-medium hover:text-primary'
               >

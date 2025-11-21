@@ -78,7 +78,7 @@ const CreateStockOpnameForm = () => {
 
       if (result.success) {
         alert('Stok opname berhasil dibuat')
-        router.push('/apps/casandra/stok/stok-opname')
+        router.push('/en/apps/casandra/stok/stok-opname')
       } else {
         alert('Gagal membuat stok opname: ' + result.error)
       }

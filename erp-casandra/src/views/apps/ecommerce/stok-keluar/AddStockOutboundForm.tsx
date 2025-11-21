@@ -186,7 +186,7 @@ const AddStockOutboundForm = () => {
 
       if (result.success) {
         alert('Stok keluar berhasil dibuat')
-        router.push('/apps/casandra/stok/stok-keluar')
+        router.push('/en/apps/casandra/stok/stok-keluar')
       } else {
         alert('Gagal membuat stok keluar: ' + result.error)
       }

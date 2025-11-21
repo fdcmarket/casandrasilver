@@ -31,8 +31,8 @@ export async function POST(request: NextRequest) {
     // Konversi ke JSON dengan opsi raw: false untuk mendapatkan nilai asli
     const data = XLSX.utils.sheet_to_json(worksheet, { 
       header: 1,
-      raw: false, // Ini yang penting! untuk mendapatkan string asli
-      defval: '' 
+      raw: false,
+      defval: ''
     })
 
     if (data.length < 2) {
@@ -109,7 +109,6 @@ export async function POST(request: NextRequest) {
 
     // Query data yang diperlukan berdasarkan data unik dari Excel
     const [itemInputTypes, users, suppliers, existingStockInbounds] = await Promise.all([
-      // Query MasterItemInputType berdasarkan nama yang ada di Excel
       prisma.masterItemInputType.findMany({
         where: {
           name: {
@@ -117,7 +116,6 @@ export async function POST(request: NextRequest) {
           }
         }
       }),
-      // Query User berdasarkan user_no yang ada di Excel
       prisma.user.findMany({
         where: {
           user_no: {
@@ -126,7 +124,6 @@ export async function POST(request: NextRequest) {
         },
         select: { id: true, user_no: true, name: true }
       }),
-      // Query Supplier berdasarkan nama yang ada di Excel
       prisma.masterSupplier.findMany({
         where: {
           name: {
@@ -135,7 +132,6 @@ export async function POST(request: NextRequest) {
         },
         select: { id: true, name: true }
       }),
-      // Query existing StockInbound berdasarkan kode yang ada di Excel
       prisma.stockInbound.findMany({
         where: {
           code: {
@@ -152,22 +148,97 @@ export async function POST(request: NextRequest) {
     const supplierMap = new Map(suppliers.map(supplier => [supplier.name.toLowerCase(), supplier]))
     const existingStockInboundMap = new Map(existingStockInbounds.map(item => [item.code, item]))
 
-    // Fungsi untuk parse tanggal format "23/10/25 00.00"
-    const parseCustomDate = (dateString: string): Date => {
+    // Fungsi untuk parse tanggal format US "10/13/23 0:00" menjadi Date
+    const parseUSDate = (dateString: string): Date => {
       try {
-        // Format: "23/10/25 00.00"
-        const [datePart, timePart] = dateString.split(' ')
-        const [day, month, year] = datePart.split('/')
+        console.log('Parsing US date string:', dateString)
         
-        // Convert 2-digit year to 4-digit year (assume 2000s)
-        const fullYear = 2000 + parseInt(year)
+        // Format: "10/13/23 0:00" (MM/DD/YY HH:MM)
+        // Pisahkan tanggal dan waktu
+        const [datePart, timePart] = dateString.split(' ').filter(part => part.trim() !== '')
         
-        // Parse time part "00.00"
-        const [hours, minutes] = timePart.split('.').map(Number)
+        if (!datePart) {
+          throw new Error('Bagian tanggal tidak ditemukan')
+        }
+
+        // Parse bagian tanggal "10/13/23" (MM/DD/YY)
+        const [month, day, year] = datePart.split('/').map(Number)
         
-        return new Date(fullYear, parseInt(month) - 1, parseInt(day), hours, minutes)
+        if (!month || !day || !year) {
+          throw new Error('Format tanggal tidak valid')
+        }
+
+        // Parse bagian waktu "0:00" (HH:MM)
+        let hours = 0
+        let minutes = 0
+        
+        if (timePart) {
+          const [h, m] = timePart.split(':').map(Number)
+          hours = h || 0
+          minutes = m || 0
+        }
+
+        // Convert 2-digit year to 4-digit year
+        const fullYear = year < 100 ? 2000 + year : year
+
+        // Validasi range tanggal
+        if (month < 1 || month > 12 || day < 1 || day > 31 || fullYear < 1900 || fullYear > 2100) {
+          throw new Error('Tanggal di luar range yang valid')
+        }
+
+        const parsedDate = new Date(fullYear, month - 1, day, hours, minutes)
+        
+        // Validasi hasil parsing
+        if (isNaN(parsedDate.getTime())) {
+          throw new Error('Tanggal tidak valid setelah parsing')
+        }
+
+        console.log('Successfully parsed US date:', parsedDate.toISOString())
+        return parsedDate
+
       } catch (error) {
-        throw new Error(`Format tanggal tidak valid: ${dateString}`)
+        console.error('US Date parsing error:', error)
+        throw new Error(`Format tanggal tidak valid: "${dateString}"`)
+      }
+    }
+
+    // Fungsi untuk parse Excel serial number ke Date
+    const parseExcelSerialDate = (serial: number): Date => {
+      // Excel date epoch: January 1, 1900
+      const excelEpoch = new Date(1900, 0, 1)
+      // Excel incorrectly considers 1900 as a leap year, so adjust for dates after Feb 28, 1900
+      const days = serial - (serial > 59 ? 1 : 0)
+      return new Date(excelEpoch.getTime() + (days - 1) * 24 * 60 * 60 * 1000)
+    }
+
+    // Fungsi untuk detect dan parse berbagai format tanggal
+    const parseDate = (dateString: string): Date => {
+      const str = dateString.toString().trim()
+      console.log('Date parsing input:', str)
+
+      // Coba parse sebagai format US "MM/DD/YY HH:MM"
+      if (str.match(/^\d{1,2}\/\d{1,2}\/\d{2,4} \d{1,2}:\d{1,2}$/)) {
+        return parseUSDate(str)
+      }
+      // Coba parse sebagai format US "MM/DD/YY"
+      else if (str.match(/^\d{1,2}\/\d{1,2}\/\d{2,4}$/)) {
+        return parseUSDate(str + ' 0:00') // Tambahkan waktu default
+      }
+      // Coba parse sebagai number (Excel serial date)
+      else if (!isNaN(parseFloat(str))) {
+        const excelSerial = parseFloat(str)
+        const parsed = parseExcelSerialDate(excelSerial)
+        console.log('Parsed as Excel serial date:', parsed.toISOString())
+        return parsed
+      }
+      // Coba parse sebagai JavaScript Date
+      else {
+        const jsDate = new Date(str)
+        if (isNaN(jsDate.getTime())) {
+          throw new Error('Format tanggal tidak dikenali')
+        }
+        console.log('Parsed as JavaScript Date:', jsDate.toISOString())
+        return jsDate
       }
     }
 
@@ -215,43 +286,26 @@ export async function POST(request: NextRequest) {
           continue
         }
 
-        // Clean data - pastikan semua sebagai string
+        // Clean data
         const cleanNoFaktur = noFaktur?.toString()?.trim() || ''
         const cleanIdOperator = idOperator?.toString()?.trim() || ''
         const cleanIdKonsumen = idKonsumen?.toString()?.trim() || ''
         const cleanKeterangan = keterangan?.toString()?.trim() || ''
 
-        // Parse tanggal format "23/10/25 00.00"
+        // Parse tanggal
         let parsedDate: Date
         try {
-          const dateString = tanggal.toString().trim()
+          parsedDate = parseDate(tanggal.toString())
           
-          // Cek jika format sesuai "DD/MM/YY HH.mm"
-          if (dateString.match(/^\d{2}\/\d{2}\/\d{2} \d{2}\.\d{2}$/)) {
-            parsedDate = parseCustomDate(dateString)
-          } else {
-            // Jika masih berupa serial number Excel, convert ke date
-            if (!isNaN(parseFloat(dateString))) {
-              // Convert Excel serial number to JavaScript Date
-              const excelSerial = parseFloat(dateString)
-              const excelEpoch = new Date(1899, 11, 30) // Excel epoch date
-              parsedDate = new Date(excelEpoch.getTime() + (excelSerial * 24 * 60 * 60 * 1000))
-            } else {
-              // Coba parse sebagai format JavaScript Date
-              const jsDate = new Date(dateString)
-              if (isNaN(jsDate.getTime())) {
-                throw new Error('Format tanggal tidak dikenali')
-              }
-              parsedDate = jsDate
-            }
+          if (isNaN(parsedDate.getTime())) {
+            throw new Error('Tanggal tidak valid setelah parsing')
           }
 
-          if (isNaN(parsedDate.getTime())) {
-            throw new Error('Tanggal tidak valid')
-          }
+          console.log('Final parsed date:', parsedDate.toISOString())
+
         } catch (dateError) {
           results.failed++
-          results.errors.push(`Baris ${i + 2}: Format tanggal tidak valid - "${tanggal}" (harus: DD/MM/YY HH.mm)`)
+          results.errors.push(`Baris ${i + 2}: Format tanggal tidak valid - "${tanggal}"`)
           continue
         }
 

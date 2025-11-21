@@ -289,7 +289,7 @@ const InputStockOpnameForm = ({ opnameId }: { opnameId: string }) => {
               variant='contained'
               color='success'
               sx={{ mt: 2 }}
-              onClick={() => router.push('/apps/casandra/stok/stok-opname')}
+              onClick={() => router.push('/en/apps/casandra/stok/stok-opname')}
             >
               Kembali ke Daftar Stok Opname
             </Button>

@@ -169,7 +169,7 @@ const ManageReviewsTable = ({ reviewsData }: { reviewsData?: ReviewType[] }) => 
             <div className='flex flex-col items-start'>
               <Typography
                 component={Link}
-                href={getLocalizedUrl('/apps/ecommerce/customers/details/879861', locale as Locale)}
+                href={getLocalizedUrl('/en/apps/ecommerce/customers/details/879861', locale as Locale)}
                 color='primary'
                 className='font-medium'
               >
@@ -241,7 +241,7 @@ const ManageReviewsTable = ({ reviewsData }: { reviewsData?: ReviewType[] }) => 
               {
                 text: 'View',
                 icon: 'tabler-eye',
-                href: getLocalizedUrl('/apps/ecommerce/orders/details/5434', locale as Locale),
+                href: getLocalizedUrl('/en/apps/ecommerce/orders/details/5434', locale as Locale),
                 linkProps: { className: 'flex items-center gap-2 is-full plb-2 pli-4' }
               },
               {

@@ -59,7 +59,7 @@ export default function AddStockOpnameForm() {
       const result = await res.json()
       if (result.success) {
         alert('Form Stock Opname berhasil dibuat. User lain bisa mulai input barang.')
-        router.push('/apps/casandra/stok/stokopname')
+        router.push('/en/apps/casandra/stok/stokopname')
       } else {
         alert('Gagal: ' + result.error)
       }

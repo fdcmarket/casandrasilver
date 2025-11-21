@@ -326,7 +326,7 @@ const ProductListTable = ({ productData }: { productData?: ProductType[] }) => {
               variant='contained'
               component={Link}
               className='max-sm:is-full is-auto'
-              href={getLocalizedUrl('/apps/ecommerce/products/add', locale as Locale)}
+              href={getLocalizedUrl('/en/apps/ecommerce/products/add', locale as Locale)}
               startIcon={<i className='tabler-plus' />}
             >
               Add Product
