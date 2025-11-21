@@ -60,22 +60,23 @@ model Role {
   id   String @id @default(cuid())
   name String @unique
 
-  users     User[]
-  roleMenus RoleMenu[]
-  created_at DateTime    @default(now())
-  updated_at DateTime?   @updatedAt
+  users      User[]
+  roleMenus  RoleMenu[]
+  created_at DateTime   @default(now())
+  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
+
   @@map("roles")
 }
 
 model Menu {
-  id        String     @id @default(cuid())
-  name      String
-  path      String
-  icon      String?
-  roleMenus RoleMenu[]
-  created_at DateTime    @default(now())
-  updated_at DateTime?   @updatedAt
+  id         String     @id @default(cuid())
+  name       String
+  path       String
+  icon       String?
+  roleMenus  RoleMenu[]
+  created_at DateTime   @default(now())
+  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
 
   @@map("menus")

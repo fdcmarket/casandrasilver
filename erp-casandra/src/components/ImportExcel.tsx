@@ -82,18 +82,21 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
   }
   
   // Fungsi helper untuk get endpoint
-  const getEndpoint = (module: string) => {
-    switch (module) {
-      case 'customer':
-        return '/api/apps/casandra/import/customers'
-      case 'user':
-        return '/api/apps/casandra/import/users'
-      case 'stock-item':
-        return '/api/apps/casandra/import/stock-items'
-      default:
-        return `/api/apps/casandra/import/${module}`
-    }
+// Fungsi helper untuk get endpoint
+const getEndpoint = (module: string) => {
+  switch (module) {
+    case 'customer':
+      return '/api/apps/casandra/import/customers'
+    case 'user':
+      return '/api/apps/casandra/import/users'
+    case 'stock-item':
+      return '/api/apps/casandra/import/stock-items'
+    case 'stock-inbound':
+      return '/api/apps/casandra/import/stock-inbound'
+    default:
+      return `/api/apps/casandra/import/${module}`
   }
+}
 
 
   const getModuleConfig = () => {
@@ -136,6 +139,22 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
           },
           templateUrl: '/templates/import-stock-item-template.xlsx',
           requiresUserId: true
+        }
+      case 'stock-inbound':
+        return {
+          title: 'Stock Inbound',
+          instructions: {
+            required: ['No Faktur', 'Tanggal', 'ID Operator', 'Keterangan'],
+            optional: ['id_konsumen'],
+            notes: [
+              'Tanggal: Format DD/MM/YYYY atau format Excel',
+              'ID Operator: user_no dari tabel Users (contoh: OP01, OP02)',
+              'Keterangan: Nama dari Master Item Input Type (akan dicari lowercase)',
+              'id_konsumen: Nama supplier (opsional)'
+            ]
+          },
+          templateUrl: '/templates/import-stock-inbound-template.xlsx',
+          requiresUserId: false
         }
       default:
         return {

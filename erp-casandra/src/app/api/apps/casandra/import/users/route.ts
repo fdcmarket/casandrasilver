@@ -112,6 +112,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Clean data
+        const cleanExternalId = externalId?.toString()?.trim() || ''
         const cleanUsername = username?.toString()?.trim() || ''
         const cleanPassword = password?.toString()?.trim() || 'password' // default password
         const cleanStatus = status?.toString()?.trim() || ''
@@ -185,7 +186,7 @@ export async function POST(request: NextRequest) {
           })
 
           // Generate user_no berdasarkan ID
-          const userNo = `OP${newUser.id.slice(-2).padStart(2, '0')}`
+          const userNo = `OP${cleanExternalId.padStart(2, '0')}`
           
           // Update user dengan user_no
           await prisma.user.update({
