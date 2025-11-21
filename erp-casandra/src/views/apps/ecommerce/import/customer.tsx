@@ -5,11 +5,12 @@ import Button from '@mui/material/Button'
 import ImportExcel from '../../../../components/ImportExcel'
 
 export default function CustomerManagement() {
-  const [importDialogOpen, setImportDialogOpen] = useState(false)
+  const [importCustomerDialogOpen, setImportCustomerDialogOpen] = useState(false)
+  const [importUserDialogOpen, setImportUserDialogOpen] = useState(false)
 
-  const handleImportSuccess = () => {
-    // Refresh data customer setelah import berhasil
-    console.log('Import berhasil, refresh data...')
+  const handleImportSuccess = (module: string) => {
+    // Refresh data setelah import berhasil
+    console.log(`Import berhasil untuk ${module}, refresh data...`)
   }
 
   return (
@@ -17,16 +18,31 @@ export default function CustomerManagement() {
       <Button
         variant="contained"
         startIcon={<i className="tabler-upload" />}
-        onClick={() => setImportDialogOpen(true)}
+        onClick={() => setImportCustomerDialogOpen(true)}
       >
         Import Customer
       </Button>
 
       <ImportExcel
-        open={importDialogOpen}
-        onClose={() => setImportDialogOpen(false)}
-        onSuccess={handleImportSuccess}
+        open={importCustomerDialogOpen}
+        onClose={() => setImportCustomerDialogOpen(false)}
+        onSuccess={() => handleImportSuccess('customers')}
         module="customers"
+      />
+
+      <Button
+        variant="contained"
+        startIcon={<i className="tabler-upload" />}
+        onClick={() => setImportUserDialogOpen(true)}
+      >
+        Import Users
+      </Button>
+
+      <ImportExcel
+        open={importUserDialogOpen}
+        onClose={() => setImportUserDialogOpen(false)}
+        onSuccess={() => handleImportSuccess('users')}
+        module="users"
       />
     </div>
   )

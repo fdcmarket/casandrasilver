@@ -10,9 +10,10 @@ import {
   Typography,
   Button,
   CircularProgress,
-  Alert
+  Alert,
+  Card,
+  CardContent
 } from '@mui/material'
-import CustomTextField from '@core/components/mui/TextField'
 
 interface ImportExcelProps {
   open: boolean
@@ -45,7 +46,9 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
       const formData = new FormData()
       formData.append('file', file)
 
-      const response = await fetch(`/api/apps/casandra/import/${module}`, {
+      // Tentukan endpoint berdasarkan module
+      const endpoint = getEndpoint(module)
+      const response = await fetch(endpoint, {
         method: 'POST',
         body: formData,
       })
@@ -67,6 +70,56 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
     }
   }
 
+  const getEndpoint = (module: string) => {
+    switch (module) {
+      case 'customer':
+        return '/api/apps/casandra/import/customers'
+      case 'user':
+        return '/api/apps/casandra/import/users'
+      default:
+        return `/api/apps/casandra/import/${module}`
+    }
+  }
+
+  const getModuleConfig = () => {
+    switch (module) {
+      case 'customers':
+        return {
+          title: 'Customer',
+          instructions: {
+            required: ['Username', 'No_telpon'],
+            optional: ['Email', 'Tgl_lahir', 'status', 'No_member'],
+            notes: ['Status: U = UMUM, jika ada No_member = MEMBER']
+          },
+          templateUrl: '/templates/import-customer-template.xlsx'
+        }
+      case 'user':
+        return {
+          title: 'User',
+          instructions: {
+            required: ['Username'],
+            optional: ['Password', 'status', 'aktif'],
+            notes: [
+              'Password: Kosongkan untuk menggunakan password default "password"',
+              'Status: Nama role (Admin, User, dll)',
+              'Aktif: Y/Yes untuk aktif, lainnya untuk non-aktif'
+            ]
+          },
+          templateUrl: '/templates/import-user-template.xlsx'
+        }
+      default:
+        return {
+          title: module,
+          instructions: {
+            required: [],
+            optional: [],
+            notes: []
+          },
+          templateUrl: ''
+        }
+    }
+  }
+
   const handleClose = () => {
     setFile(null)
     setImportResult(null)
@@ -76,136 +129,163 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
     onClose()
   }
 
-  const getModuleTitle = () => {
-    switch (module) {
-      case 'customer':
-        return 'Customer'
-      default:
-        return module
-    }
-  }
+  const config = getModuleConfig()
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <Box sx={{ p: 4, pb: 3 }}>
-        <DialogTitle sx={{ p: 0, mb: 3 }}>
-          Import {getModuleTitle()} dari Excel
-        </DialogTitle>
+      <DialogTitle>
+        Import {config.title} dari Excel
+      </DialogTitle>
 
-        <DialogContent sx={{ p: 0, mb: 3 }}>
-          <Box sx={{ mb: 4 }}>
+      <DialogContent>
+        <Card variant="outlined" sx={{ mb: 3, mt: 2 }}>
+          <CardContent>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Petunjuk Import {config.title}
+            </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               Format file Excel yang didukung:
             </Typography>
-            <Box component="ul" sx={{ pl: 2, mb: 2 }}>
-              <li>
-                <Typography variant="body2">
-                  <strong>Kolom wajib:</strong> Username, No_telpon
+            
+            {config.instructions.required.length > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="body2" fontWeight="bold">
+                  Kolom wajib:
                 </Typography>
-              </li>
-              <li>
-                <Typography variant="body2">
-                  <strong>Kolom opsional:</strong> Email, Tgl_lahir, status, No_member
-                </Typography>
-              </li>
-              <li>
-                <Typography variant="body2">
-                  <strong>Status:</strong> U = UMUM, jika ada No_member = MEMBER
-                </Typography>
-              </li>
-            </Box>
+                <Box component="ul" sx={{ pl: 2 }}>
+                  {config.instructions.required.map((field, index) => (
+                    <li key={index}>
+                      <Typography variant="body2">{field}</Typography>
+                    </li>
+                  ))}
+                </Box>
+              </Box>
+            )}
 
-            <Button
-              variant="outlined"
-              component="a"
-              href="/templates/import-customer-template.xlsx"
-              download
-              startIcon={<i className="tabler-download" />}
-              size="small"
-            >
-              Download Template
-            </Button>
-          </Box>
+            {config.instructions.optional.length > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="body2" fontWeight="bold">
+                  Kolom opsional:
+                </Typography>
+                <Box component="ul" sx={{ pl: 2 }}>
+                  {config.instructions.optional.map((field, index) => (
+                    <li key={index}>
+                      <Typography variant="body2">{field}</Typography>
+                    </li>
+                  ))}
+                </Box>
+              </Box>
+            )}
 
-          <Box sx={{ mb: 3 }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              onChange={handleFileSelect}
-              style={{ display: 'none' }}
-            />
-            <Button
-              variant="outlined"
-              onClick={() => fileInputRef.current?.click()}
-              startIcon={<i className="tabler-upload" />}
-              fullWidth
-            >
-              Pilih File Excel
-            </Button>
-            {file && (
-              <Typography variant="body2" sx={{ mt: 1, textAlign: 'center' }}>
-                File: {file.name}
-              </Typography>
+            {config.instructions.notes.length > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="body2" fontWeight="bold">
+                  Catatan:
+                </Typography>
+                <Box component="ul" sx={{ pl: 2 }}>
+                  {config.instructions.notes.map((note, index) => (
+                    <li key={index}>
+                      <Typography variant="body2">{note}</Typography>
+                    </li>
+                  ))}
+                </Box>
+              </Box>
+            )}
+
+            {config.templateUrl && (
+              <Button
+                variant="outlined"
+                component="a"
+                href={config.templateUrl}
+                download
+                startIcon={<i className='tabler-download' />}
+                size="small"
+              >
+                Download Template
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        <Box sx={{ mb: 3 }}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={handleFileSelect}
+            style={{ display: 'none' }}
+          />
+          <Button
+            variant="outlined"
+            onClick={() => fileInputRef.current?.click()}
+            startIcon={<i className='tabler-upload' />}
+            fullWidth
+            size="large"
+          >
+            Pilih File Excel
+          </Button>
+          {file && (
+            <Typography variant="body2" sx={{ mt: 1, textAlign: 'center' }}>
+              File: {file.name} ({(file.size / 1024).toFixed(2)} KB)
+            </Typography>
+          )}
+        </Box>
+
+        {importResult && (
+          <Alert 
+            severity={importResult.success ? 'success' : 'error'}
+            sx={{ mb: 2 }}
+          >
+            {importResult.message || importResult.error}
+          </Alert>
+        )}
+
+        {importResult?.data && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="body2" fontWeight="bold">
+              Detail Hasil Import:
+            </Typography>
+            <Typography variant="body2">
+              Berhasil: {importResult.data.success} data
+            </Typography>
+            <Typography variant="body2">
+              Gagal: {importResult.data.failed} data
+            </Typography>
+
+            {importResult.data.errors.length > 0 && (
+              <Box sx={{ mt: 1 }}>
+                <Typography variant="body2" fontWeight="bold" color="error">
+                  Error Details:
+                </Typography>
+                {importResult.data.errors.slice(0, 5).map((error: string, index: number) => (
+                  <Typography key={index} variant="body2" color="error" fontSize="12px">
+                    • {error}
+                  </Typography>
+                ))}
+                {importResult.data.errors.length > 5 && (
+                  <Typography variant="body2" color="error" fontSize="12px">
+                    • Dan {importResult.data.errors.length - 5} error lainnya...
+                  </Typography>
+                )}
+              </Box>
             )}
           </Box>
+        )}
+      </DialogContent>
 
-          {importResult && (
-            <Alert 
-              severity={importResult.success ? 'success' : 'error'}
-              sx={{ mb: 2 }}
-            >
-              {importResult.message || importResult.error}
-            </Alert>
-          )}
-
-          {importResult?.data && (
-            <Box sx={{ mt: 2 }}>
-              <Typography variant="body2" fontWeight="bold">
-                Detail Hasil Import:
-              </Typography>
-              <Typography variant="body2">
-                Berhasil: {importResult.data.success} data
-              </Typography>
-              <Typography variant="body2">
-                Gagal: {importResult.data.failed} data
-              </Typography>
-
-              {importResult.data.errors.length > 0 && (
-                <Box sx={{ mt: 1 }}>
-                  <Typography variant="body2" fontWeight="bold" color="error">
-                    Error Details:
-                  </Typography>
-                  {importResult.data.errors.slice(0, 5).map((error: string, index: number) => (
-                    <Typography key={index} variant="body2" color="error" fontSize="12px">
-                      • {error}
-                    </Typography>
-                  ))}
-                  {importResult.data.errors.length > 5 && (
-                    <Typography variant="body2" color="error" fontSize="12px">
-                      • Dan {importResult.data.errors.length - 5} error lainnya...
-                    </Typography>
-                  )}
-                </Box>
-              )}
-            </Box>
-          )}
-        </DialogContent>
-
-        <DialogActions sx={{ p: 0 }}>
-          <Button onClick={handleClose} disabled={isImporting}>
-            Batal
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleImport}
-            disabled={!file || isImporting}
-            startIcon={isImporting ? <CircularProgress size={16} /> : null}
-          >
-            {isImporting ? 'Mengimport...' : 'Import Data'}
-          </Button>
-        </DialogActions>
-      </Box>
+      <DialogActions>
+        <Button onClick={handleClose} disabled={isImporting}>
+          Batal
+        </Button>
+        <Button
+          variant="contained"
+          onClick={handleImport}
+          disabled={!file || isImporting}
+          startIcon={isImporting ? <CircularProgress size={16} /> : <i className='tabler-file-import' />}
+        >
+          {isImporting ? 'Mengimport...' : 'Import Data'}
+        </Button>
+      </DialogActions>
     </Dialog>
   )
 }

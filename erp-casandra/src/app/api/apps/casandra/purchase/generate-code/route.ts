@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Pad with zeros to make it 5 digits
-    const paddedNumber = nextNumber.toString().padStart(7, '0')
+    const paddedNumber = nextNumber.toString().padStart(6, '0')
     const code = `TBP${paddedNumber}`
 
     return NextResponse.json({ success: true, code })
