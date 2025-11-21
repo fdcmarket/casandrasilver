@@ -10,182 +10,135 @@ export async function GET(
     const stockItemId = params.id
     const { searchParams } = new URL(request.url)
 
-    // Pagination parameters
+    if (!stockItemId) {
+      return NextResponse.json({
+        success: false,
+        error: 'Stock Item ID is required'
+      }, { status: 400 })
+    }
+
+    // Pagination
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '10')
     const skip = (page - 1) * limit
 
-    // Sorting parameters
+    // Sorting
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    // Filter parameters
+    // Filter
     const searchTerm = searchParams.get('search') || ''
     const statusFilter = searchParams.get('status') || ''
 
-    // Validasi stockItemId
-    if (!stockItemId) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Stock Item ID is required' 
-      }, { status: 400 })
-    }
-
-    // Ambil data stock item utama
+    // Ambil stock item utama
     const stockItem = await prisma.stockItem.findUnique({
       where: {
         id: stockItemId,
         deleted_at: null
       },
       include: {
-        item_type: {
-          select: {
-            id: true,
-            code: true,
-            name: true
-          }
-        },
-        kadar: {
-          select: {
-            id: true,
-            code: true,
-            rate: true,
-            price: true
-          }
-        },
-        created_by: {
-          select: {
-            id: true,
-            name: true,
-            email: true
-          }
-        }
+        item_type: true,
+        kadar: true,
+        created_by: true
       }
     })
 
     if (!stockItem) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Stock item tidak ditemukan' 
+      return NextResponse.json({
+        success: false,
+        error: 'Stock item tidak ditemukan'
       }, { status: 404 })
     }
 
     // Build where clause untuk items
     let whereClause: any = {
-      stockItemId: stockItemId,
+      stockItemId,
       deleted_at: null
     }
 
-    // Tambahkan filter status
-    if (statusFilter) {
-      whereClause.status = statusFilter
-    }
+    if (statusFilter) whereClause.status = statusFilter
 
-    // Tambahkan search filter
     if (searchTerm) {
       whereClause.OR = [
         { barcode: { contains: searchTerm } },
         { model: { contains: searchTerm } },
-        { note: { contains: searchTerm } },
-        { stockItem: { code: { contains: searchTerm } } }
+        { note: { contains: searchTerm } }
       ]
     }
 
-    // Total count items
-    const totalCount = await prisma.item.count({ where: whereClause })
+    // Hitung total items (global, untuk pagination)
+    const totalCount = await prisma.item.count({
+      where: whereClause
+    })
 
-    // Build orderBy clause
+    // Sorting
     let orderBy: any = {}
     if (sortBy.includes('.')) {
-      // Untuk sorting relasi (contoh: item_type.name)
       const [relation, field] = sortBy.split('.')
-      orderBy = {
-        [relation]: {
-          [field]: sortOrder
-        }
-      }
+      orderBy = { [relation]: { [field]: sortOrder } }
     } else {
-      orderBy = {
-        [sortBy]: sortOrder
-      }
+      orderBy = { [sortBy]: sortOrder }
     }
 
-    // Ambil semua items yang terkait dengan stock item ini
+    // 🔥 Ambil SEMUA items untuk total quantity (TANPA pagination)
+    const allItems = await prisma.item.findMany({
+      where: {
+        stockItemId,
+        deleted_at: null
+      },
+      select: { quantity: true }
+    })
+
+    // 🔥 Total global TIDAK terpengaruh pagination
+    const totalQuantityGlobal = allItems.reduce(
+      (sum, item) => sum + (item.quantity || 0),
+      0
+    )
+
+    // Ambil items untuk halaman saat ini (pagination)
     const items = await prisma.item.findMany({
       where: whereClause,
       include: {
         stockItem: {
           include: {
-            item_type: {
-              select: {
-                id: true,
-                code: true,
-                name: true
-              }
-            },
-            kadar: {
-              select: {
-                id: true,
-                code: true,
-                rate: true,
-                price: true
-              }
-            }
+            item_type: true,
+            kadar: true
           }
         },
-        type: {
-          select: {
-            id: true,
-            code: true,
-            name: true
-          }
-        },
-        rate: {
-          select: {
-            id: true,
-            code: true,
-            rate: true,
-            price: true
-          }
-        }
+        type: true,
+        rate: true
       },
       orderBy,
       skip,
       take: limit
     })
 
-    // Format data items
     const formattedItems = items.map(item => {
       const itemType = item.stockItem?.item_type || item.type
       const kadar = item.stockItem?.kadar || item.rate
-      
+
       return {
         id: item.id,
-        code: item.stockItem?.code || item.stockItemId || '',
+        code: item.stockItem?.code || '',
         barcode: item.barcode || '',
-        berat: item.weight ? Number(item.weight) : Number(item.stockItem?.berat || 0),
+        berat: Number(item.weight || item.stockItem?.berat || 0),
         item_type: itemType ? {
           id: itemType.id,
           code: itemType.code,
           name: itemType.name
-        } : { id: '', code: '', name: 'Tidak ada tipe' },
+        } : null,
         kadar: kadar ? {
           id: kadar.id,
           code: kadar.code,
           rate: Number(kadar.rate),
           price: Number(kadar.price)
-        } : { id: '', code: '', rate: 0, price: 0 },
+        } : null,
         model: item.model,
         note: item.note,
         quantity: item.quantity,
-        availableStock: item.quantity,
         status: item.status,
         restockCount: item.restockCount,
         isNew: item.isNew,
-        stockItemCode: item.stockItem?.code,
-        stockItemCodeId: item.stockItem?.id,
-        price: item.price ? Number(item.price) : 0,
-        fee: item.fee ? Number(item.fee) : 0,
         created_at: item.created_at,
         updated_at: item.updated_at
       }
@@ -197,25 +150,14 @@ export async function GET(
       code: stockItem.code,
       berat: Number(stockItem.berat),
       image_path_url: stockItem.image_path_url,
-      item_type: stockItem.item_type ? {
-        id: stockItem.item_type.id,
-        code: stockItem.item_type.code,
-        name: stockItem.item_type.name
-      } : null,
-      kadar: stockItem.kadar ? {
-        id: stockItem.kadar.id,
-        code: stockItem.kadar.code,
-        rate: Number(stockItem.kadar.rate),
-        price: Number(stockItem.kadar.price)
-      } : null,
-      created_by: stockItem.created_by ? {
-        id: stockItem.created_by.id,
-        name: stockItem.created_by.name,
-        email: stockItem.created_by.email
-      } : null,
+      item_type: stockItem.item_type,
+      kadar: stockItem.kadar,
+      created_by: stockItem.created_by,
       created_at: stockItem.created_at,
-      total_items: totalCount, // Total semua items (dengan filter)
-      total_quantity: formattedItems.reduce((sum, item) => sum + item.quantity, 0)
+
+      // 🔥 Global count & quantity (TIDAK terpengaruh pagination)
+      total_items: totalCount,
+      total_quantity: totalQuantityGlobal
     }
 
     return NextResponse.json({
@@ -234,8 +176,8 @@ export async function GET(
 
   } catch (error) {
     console.error('Error fetching stock item details:', error)
-    return NextResponse.json({ 
-      success: false, 
+    return NextResponse.json({
+      success: false,
       error: 'Internal server error'
     }, { status: 500 })
   }
