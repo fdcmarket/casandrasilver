@@ -7,6 +7,7 @@ import ImportExcel from '../../../../components/ImportExcel'
 export default function CustomerManagement() {
   const [importCustomerDialogOpen, setImportCustomerDialogOpen] = useState(false)
   const [importUserDialogOpen, setImportUserDialogOpen] = useState(false)
+  const [importStockItemDialogOpen, setImportStockItemDialogOpen] = useState(false)
 
   const handleImportSuccess = (module: string) => {
     // Refresh data setelah import berhasil
@@ -14,11 +15,12 @@ export default function CustomerManagement() {
   }
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <Button
         variant="contained"
         startIcon={<i className="tabler-upload" />}
         onClick={() => setImportCustomerDialogOpen(true)}
+        style={{ backgroundColor: '#1976d2', color: '#fff' }}
       >
         Import Customer
       </Button>
@@ -34,6 +36,7 @@ export default function CustomerManagement() {
         variant="contained"
         startIcon={<i className="tabler-upload" />}
         onClick={() => setImportUserDialogOpen(true)}
+        style={{ backgroundColor: '#1976d2', color: '#fff' }}
       >
         Import Users
       </Button>
@@ -43,6 +46,22 @@ export default function CustomerManagement() {
         onClose={() => setImportUserDialogOpen(false)}
         onSuccess={() => handleImportSuccess('users')}
         module="users"
+      />
+
+      <Button
+        variant="contained"
+        startIcon={<i className="tabler-upload" />}
+        onClick={() => setImportStockItemDialogOpen(true)}
+        style={{ backgroundColor: '#1976d2', color: '#fff' }}
+      >
+        Import Stok Item
+      </Button>
+
+      <ImportExcel
+        open={importStockItemDialogOpen}
+        onClose={() => setImportStockItemDialogOpen(false)}
+        onSuccess={() => handleImportSuccess('stock-items')}
+        module="stock-items"
       />
     </div>
   )

@@ -38,24 +38,35 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
 
   const handleImport = async () => {
     if (!file) return
-
+  
     setIsImporting(true)
     setImportResult(null)
-
+  
     try {
       const formData = new FormData()
       formData.append('file', file)
-
+      
+      // Jika module membutuhkan user ID, tambahkan ke formData
+      if (config.requiresUserId) {
+        // Anda perlu mendapatkan user ID dari session/auth context
+        const userId = await getCurrentUserId() // Implement this function based on your auth system
+        if (userId) {
+          formData.append('userId', userId)
+        } else {
+          throw new Error('User ID tidak ditemukan. Silakan login ulang.')
+        }
+      }
+  
       // Tentukan endpoint berdasarkan module
       const endpoint = getEndpoint(module)
       const response = await fetch(endpoint, {
         method: 'POST',
         body: formData,
       })
-
+  
       const result = await response.json()
       setImportResult(result)
-
+  
       if (result.success) {
         onSuccess?.()
       }
@@ -63,27 +74,31 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
       console.error('Import error:', error)
       setImportResult({
         success: false,
-        error: 'Terjadi kesalahan saat mengimport data'
+        error: error instanceof Error ? error.message : 'Terjadi kesalahan saat mengimport data'
       })
     } finally {
       setIsImporting(false)
     }
   }
-
+  
+  // Fungsi helper untuk get endpoint
   const getEndpoint = (module: string) => {
     switch (module) {
       case 'customer':
         return '/api/apps/casandra/import/customers'
       case 'user':
         return '/api/apps/casandra/import/users'
+      case 'stock-item':
+        return '/api/apps/casandra/import/stock-items'
       default:
         return `/api/apps/casandra/import/${module}`
     }
   }
 
+
   const getModuleConfig = () => {
     switch (module) {
-      case 'customers':
+      case 'customer':
         return {
           title: 'Customer',
           instructions: {
@@ -107,6 +122,21 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
           },
           templateUrl: '/templates/import-user-template.xlsx'
         }
+      case 'stock-item':
+        return {
+          title: 'Stock Item',
+          instructions: {
+            required: ['Kode', 'Kode Jenis', 'Kode Kadar', 'Berat'],
+            optional: ['Stok', 'Opname', 'cek_OP'],
+            notes: [
+              'Kode Jenis: Harus sesuai dengan kode di Master Item Type',
+              'Kode Kadar: Harus sesuai dengan kode di Master Kadar',
+              'Berat: Harus angka positif (gunakan titik untuk desimal)'
+            ]
+          },
+          templateUrl: '/templates/import-stock-item-template.xlsx',
+          requiresUserId: true
+        }
       default:
         return {
           title: module,
@@ -115,7 +145,8 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
             optional: [],
             notes: []
           },
-          templateUrl: ''
+          templateUrl: '',
+          requiresUserId: false
         }
     }
   }
