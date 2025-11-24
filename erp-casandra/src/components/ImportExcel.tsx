@@ -83,6 +83,7 @@ export default function ImportExcel({ open, onClose, onSuccess, module }: Import
   
   // Fungsi helper untuk get endpoint
 // Fungsi helper untuk get endpoint
+// Fungsi helper untuk get endpoint
 const getEndpoint = (module: string) => {
   switch (module) {
     case 'customer':
@@ -95,6 +96,8 @@ const getEndpoint = (module: string) => {
       return '/api/apps/casandra/import/stock-inbound'
     case 'stock-inbound-detail':
       return '/api/apps/casandra/import/stock-inbound-details'
+    case 'sales':
+      return '/api/apps/casandra/import/sales'
     default:
       return `/api/apps/casandra/import/${module}`
   }
@@ -159,22 +162,37 @@ const getEndpoint = (module: string) => {
           requiresUserId: false
         }
         case 'stock-inbound-detail':
-      return {
-        title: 'Stock Inbound Detail',
-        instructions: {
-          required: ['Barcode', 'No Faktur', 'Kode Barang'],
-          optional: ['Harga Jual', 'Ongkos', 'banyak', 'Cek', 'Terjual', 'ket', 'model'],
-          notes: [
-            'No Faktur: Akan digenerate menjadi TPJ + 6 digit (contoh: 1 → TPJ000001)',
-            'Kode Barang: Harus sesuai dengan kode di Stock Item',
-            'Harga Jual & Ongkos: Format currency "Rp40.000"',
-            'Cek & Terjual: TRUE/FALSE atau 1/0',
-            'Barcode: Harus unique'
-          ]
-        },
-        templateUrl: '/templates/import-stock-inbound-detail-template.xlsx',
-        requiresUserId: true
-      }
+          return {
+            title: 'Stock Inbound Detail',
+            instructions: {
+              required: ['Barcode', 'No Faktur', 'Kode Barang'],
+              optional: ['Harga Jual', 'Ongkos', 'banyak', 'Cek', 'Terjual', 'ket', 'model'],
+              notes: [
+                'No Faktur: Akan digenerate menjadi TPJ + 6 digit (contoh: 1 → TPJ000001)',
+                'Kode Barang: Harus sesuai dengan kode di Stock Item',
+                'Harga Jual & Ongkos: Format currency "Rp40.000"',
+                'Cek & Terjual: TRUE/FALSE atau 1/0',
+                'Barcode: Harus unique'
+              ]
+            },
+            templateUrl: '/templates/import-stock-inbound-detail-template.xlsx',
+            requiresUserId: true
+          }
+      case 'sales':
+        return {
+          title: 'Sales Header',
+          instructions: {
+            required: ['No Faktur', 'Tanggal', 'ID Operator'],
+            optional: ['id_konsumen'],
+            notes: [
+              'ID Operator: user_no dari tabel Users (contoh: OP01, OP02)',
+              'id_konsumen: no_member dari tabel Customers (opsional)',
+              'Tanggal: Format MM/DD/YY HH:MM atau MM/DD/YY'
+            ]
+          },
+          templateUrl: '/templates/import-sales-template.xlsx',
+          requiresUserId: false
+        }
       default:
         return {
           title: module,
