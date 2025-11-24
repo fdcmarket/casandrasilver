@@ -350,13 +350,13 @@ export async function POST(request: NextRequest) {
         // Cari user berdasarkan user_no (ID Operator)
         const user = userMap.get(cleanIdOperator)
         console.log('Lookup user for ID Operator:', cleanIdOperator, 'Found:', user)
-        if (!user) {
-          console.log(`User not found for ID Operator: ${cleanIdOperator}`)
-          console.log('Available user_nos:', Array.from(userMap.keys()))
-          results.failed++
-          results.errors.push(`Baris ${i + 2}: ID Operator "${cleanIdOperator}" tidak ditemukan`)
-          continue
-        }
+        // if (!user) {
+        //   console.log(`User not found for ID Operator: ${cleanIdOperator}`)
+        //   console.log('Available user_nos:', Array.from(userMap.keys()))
+        //   results.failed++
+        //   results.errors.push(`Baris ${i + 2}: ID Operator "${cleanIdOperator}" tidak ditemukan`)
+        //   continue
+        // }
 
         // Cari customer berdasarkan customer_no (QUERY INDIVIDUAL)
         let customerId: string | undefined
@@ -371,10 +371,10 @@ export async function POST(request: NextRequest) {
             customerId = customer.id
             customerName = customer.name
           } else {
-            console.log(`Customer not found for customer_no: ${cleanIdKonsumen}`)
-            results.failed++
-            results.errors.push(`Baris ${i + 2}: Customer dengan customer_no "${cleanIdKonsumen}" tidak ditemukan`)
-            continue
+            // console.log(`Customer not found for customer_no: ${cleanIdKonsumen}`)
+            // results.failed++
+            // results.errors.push(`Baris ${i + 2}: Customer dengan customer_no "${cleanIdKonsumen}" tidak ditemukan`)
+            // continue
           }
         }
 
@@ -382,9 +382,9 @@ export async function POST(request: NextRequest) {
         const saleData = {
           code: cleanNoFaktur,
           date: parsedDate,
-          createdById: user.id,
+          createdById: user?.id,
           customerId: customerId,
-          userId: user.id, // created_by_id dan user_id sama
+          userId: user?.id, // created_by_id dan user_id sama
           discount: 0, // Default discount
           totalPrice: 0, // Default total price, bisa diupdate nanti
           statusId: masterStatus?.id || undefined,
