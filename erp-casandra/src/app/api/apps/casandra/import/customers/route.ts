@@ -119,10 +119,11 @@ console.log(`Determined typeId for row ${i + 2}:`, typeId)
           name: username?.toString()?.trim() || '',
           phone: noTelpon?.toString()?.trim() || '',
           email: email?.toString()?.trim() || undefined,
-          no_member: noMember?.toString()?.trim() || undefined,
+          no_member: noMember ? parseInt(noMember.toString().trim(), 10) || undefined : undefined,
           typeId: typeId,
           created_at: new Date(),
           updated_at: new Date(),
+          customer_no: externalId ? parseInt(externalId.toString().trim(), 10) || undefined : undefined,
         }
 console.log(`Processing row ${i + 2}:`, customerData)
         // Cek duplikat berdasarkan phone atau email

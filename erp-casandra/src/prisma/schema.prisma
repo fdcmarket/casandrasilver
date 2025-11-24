@@ -441,16 +441,17 @@ model PurchaseCancellation {
 }
 
 model Customer {
-  id         String    @id @default(cuid())
-  name       String
-  phone      String
-  address    String?
-  typeId     String?
-  email      String?
-  no_member  String?
-  created_at DateTime  @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
+  id          String    @id @default(cuid())
+  name        String
+  phone       String
+  address     String?
+  typeId      String?
+  email       String?
+  no_member   String?
+  customer_no Int?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime?
+  deleted_at  DateTime?
 
   type               MasterCustomerType?  @relation(fields: [typeId], references: [id])
   sales              Sale[]
