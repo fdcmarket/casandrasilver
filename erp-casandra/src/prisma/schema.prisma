@@ -1,70 +1,65 @@
-datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
-}
-
 generator client {
   provider      = "prisma-client-js"
   binaryTargets = ["native"]
 }
 
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?   @db.Text
-  password      String?
-  user_no       String?
-  roleId        String?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime? @updatedAt
-  deleted_at    DateTime?
+  id                     String                  @id @default(cuid())
+  name                   String?
+  email                  String?                 @unique
+  emailVerified          DateTime?
+  image                  String?                 @db.Text
+  password               String?
+  roleId                 String?
+  created_at             DateTime                @default(now())
+  updated_at             DateTime?               @updatedAt
+  deleted_at             DateTime?
+  user_no                String?
+  accessLogs             AccessLog[]
+  accounts               Account[]
+  barcodePrinting        BarcodePrintLog[]
+  cashFlow               CashFlow[]              @relation("UserCashFlows")
+  chatbotSessions        ChatbotSession[]
+  expenses               Expense[]               @relation("UserExpenses")
+  incomes                Income[]                @relation("UserIncomes")
+  MasterKadar            MasterKadar[]
+  openingBalances        OpeningBalance[]        @relation("CreatedOpeningBalances")
+  updatedOpeningBalances OpeningBalance[]        @relation("UpdatedOpeningBalances")
+  Order                  Order[]
+  purchases              Purchase[]
+  receivablePayments     ReceivablePayment[]     @relation("UserReceivablePayments")
+  receivables            Receivable[]            @relation("UserReceivables")
+  sales                  Sale[]
+  serviceTransaction     ServiceTransaction[]    @relation("UserServiceTransactions")
+  sessions               Session[]
+  StockInbound           StockInbound[]
+  stockItems             StockItem[]
+  correctionsApproved    StockOpnameCorrection[] @relation("CorrectionApprovedBy")
+  correctionsCreated     StockOpnameCorrection[] @relation("CorrectionCreatedBy")
+  stockOpnameDetails     StockOpnameDetail[]
+  StockOpnameHistory     StockOpnameHistory[]
+  stockOpnamesApproved   StockOpname[]           @relation("StockOpnameApprovedBy")
+  stockOpnamesCreated    StockOpname[]           @relation("StockOpnameCreatedBy")
+  StockOutbound          StockOutbound[]
+  role                   Role?                   @relation(fields: [roleId], references: [id])
 
-  role            Role?            @relation(fields: [roleId], references: [id])
-  accounts        Account[]
-  sessions        Session[]
-  purchases       Purchase[]
-  sales           Sale[]
-  chatbotSessions ChatbotSession[]
-  accessLogs      AccessLog[]
-
-  // Relation back to StockItem
-  stockItems           StockItem[]
-  MasterKadar          MasterKadar[]
-  StockInbound         StockInbound[]
-  Order                Order[]
-  StockOutbound        StockOutbound[]
-  stockOpnamesCreated  StockOpname[]           @relation("StockOpnameCreatedBy")
-  stockOpnamesApproved StockOpname[]           @relation("StockOpnameApprovedBy")
-  stockOpnameDetails   StockOpnameDetail[]
-  correctionsCreated   StockOpnameCorrection[] @relation("CorrectionCreatedBy")
-  correctionsApproved  StockOpnameCorrection[] @relation("CorrectionApprovedBy")
-  StockOpnameHistory   StockOpnameHistory[]
-  barcodePrinting      BarcodePrintLog[]
-
-  // Relasi ke transaksi keuangan
-  incomes                Income[]             @relation("UserIncomes")
-  expenses               Expense[]            @relation("UserExpenses")
-  receivables            Receivable[]         @relation("UserReceivables")
-  receivablePayments     ReceivablePayment[]  @relation("UserReceivablePayments")
-  openingBalances        OpeningBalance[]     @relation("CreatedOpeningBalances")
-  updatedOpeningBalances OpeningBalance[]     @relation("UpdatedOpeningBalances")
-  serviceTransaction     ServiceTransaction[] @relation("UserServiceTransactions")
-  cashFlow               CashFlow[]           @relation("UserCashFlows")
-
+  @@index([roleId], map: "users_roleId_fkey")
   @@map("users")
 }
 
 model Role {
-  id   String @id @default(cuid())
-  name String @unique
-
-  users      User[]
-  roleMenus  RoleMenu[]
+  id         String     @id @default(cuid())
+  name       String     @unique
   created_at DateTime   @default(now())
-  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
+  updated_at DateTime?  @updatedAt
+  roleMenus  RoleMenu[]
+  users      User[]
 
   @@map("roles")
 }
@@ -74,10 +69,10 @@ model Menu {
   name       String
   path       String
   icon       String?
-  roleMenus  RoleMenu[]
   created_at DateTime   @default(now())
-  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
+  updated_at DateTime?  @updatedAt
+  roleMenus  RoleMenu[]
 
   @@map("menus")
 }
@@ -86,11 +81,11 @@ model RoleMenu {
   id     String @id @default(cuid())
   roleId String
   menuId String
-
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  menu Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  menu   Menu   @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([roleId, menuId])
+  @@index([menuId], map: "role_menus_menuId_fkey")
   @@map("role_menus")
 }
 
@@ -107,8 +102,7 @@ model Account {
   scope             String? @db.Text
   id_token          String? @db.Text
   session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
   @@index([userId])
@@ -136,46 +130,43 @@ model VerificationToken {
 }
 
 model MasterKadar {
-  id    String  @id @default(cuid())
-  code  String  @unique
-  rate  Int
-  price Decimal @db.Decimal(10, 2)
-
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
+  id         String      @id @default(cuid())
+  code       String      @unique
+  rate       Int
+  price      Decimal     @db.Decimal(10, 2)
+  created_at DateTime    @default(now())
+  updated_at DateTime?   @updatedAt
   deleted_at DateTime?
-
-  items      Item[]
-  stockItems StockItem[]
-  User       User?       @relation(fields: [userId], references: [id])
   userId     String?
+  items      Item[]
+  User       User?       @relation(fields: [userId], references: [id])
+  stockItems StockItem[]
 
+  @@index([userId], map: "master_kadar_userId_fkey")
   @@map("master_kadar")
 }
 
 model MasterItemType {
-  id    String @id @default(cuid())
-  code  String @unique
-  name  String
-  items Item[]
-
+  id         String      @id @default(cuid())
+  code       String      @unique
+  name       String
   created_at DateTime    @default(now())
   updated_at DateTime?   @updatedAt
   deleted_at DateTime?
+  items      Item[]
   stockItems StockItem[]
 
   @@map("master_item_types")
 }
 
 model MasterCustomerType {
-  id         String    @id @default(cuid())
-  code       String    @unique
+  id         String     @id @default(cuid())
+  code       String     @unique
   name       String
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
+  created_at DateTime   @default(now())
+  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
-
-  customers Customer[]
+  customers  Customer[]
 
   @@map("master_customer_types")
 }
@@ -192,68 +183,64 @@ model MasterTransactionType {
 }
 
 model MasterStatus {
-  id         String    @id @default(cuid())
-  code       String    @unique
-  name       String
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
-  deleted_at DateTime?
-
-  sales       Sale[]
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  created_at  DateTime     @default(now())
+  updated_at  DateTime?    @updatedAt
+  deleted_at  DateTime?
   orders      Order[]
   receivables Receivable[]
+  sales       Sale[]
 
   @@map("master_statuses")
 }
 
 model MasterPurchaseType {
-  id         String    @id @default(cuid())
-  code       String    @unique
+  id         String     @id @default(cuid())
+  code       String     @unique
   name       String
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
+  created_at DateTime   @default(now())
+  updated_at DateTime?  @updatedAt
   deleted_at DateTime?
-
-  purchases Purchase[]
+  purchases  Purchase[]
 
   @@map("master_purchase_type")
 }
 
 model Item {
-  id           String    @id @default(cuid())
-  stockItemId  String    @map("stock_item_id")
-  note         String?
-  model        String?
-  imageUrl     String?   @map("image_url")
-  barcode      String?   @unique
-  status       String?
-  weight       Decimal?  @db.Decimal(10, 2)
-  quantity     Int
-  restockCount Int       @map("restock_count")
-  isNew        Int       @map("is_new")
-  price        Decimal?  @db.Decimal(10, 2)
-  fee          Decimal?  @db.Decimal(10, 2)
-  created_at   DateTime  @default(now())
-  updated_at   DateTime?
-  deleted_at   DateTime?
-
-  // Relasi ke StockItem
-  stockItem StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
-
-  // Relasi langsung (opsional, bisa melalui stockItem)
-  typeId String?
-  rateId String?
-
-  type          MasterItemType?   @relation(fields: [typeId], references: [id])
-  rate          MasterKadar?      @relation(fields: [rateId], references: [id])
-  stockIn       StockIn[]
-  stockOut      StockOut[]
-  stockOpname   StockOpname[]
-  purchaseItems PurchaseItem[]
-  inboundLinks  ItemInboundLink[]
+  id            String            @id @default(cuid())
+  stockItemId   String            @map("stock_item_id")
+  note          String?
+  model         String?
+  imageUrl      String?           @map("image_url")
+  barcode       String?           @unique
+  status        String?
+  weight        Decimal?          @db.Decimal(10, 2)
+  quantity      Int
+  restockCount  Int               @map("restock_count")
+  isNew         Int               @map("is_new")
+  price         Decimal?          @db.Decimal(10, 2)
+  fee           Decimal?          @db.Decimal(10, 2)
+  created_at    DateTime          @default(now())
+  updated_at    DateTime?
+  deleted_at    DateTime?
+  typeId        String?
+  rateId        String?
   barcodeLogs   BarcodePrintLog[]
+  inboundLinks  ItemInboundLink[]
+  rate          MasterKadar?      @relation(fields: [rateId], references: [id])
+  stockItem     StockItem         @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  type          MasterItemType?   @relation(fields: [typeId], references: [id])
+  purchaseItems PurchaseItem[]
   SaleItem      SaleItem[]
+  stockIn       StockIn[]
+  stockOpname   StockOpname[]
+  stockOut      StockOut[]
 
+  @@index([rateId], map: "items_rateId_fkey")
+  @@index([stockItemId], map: "items_stock_item_id_fkey")
+  @@index([typeId], map: "items_typeId_fkey")
   @@map("items")
 }
 
@@ -262,9 +249,9 @@ model StockIn {
   itemId   String
   quantity Int
   date     DateTime @default(now())
+  item     Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
-
+  @@index([itemId], map: "stock_ins_itemId_fkey")
   @@map("stock_ins")
 }
 
@@ -273,35 +260,36 @@ model StockOut {
   itemId   String
   quantity Int
   date     DateTime @default(now())
+  item     Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
-
+  @@index([itemId], map: "stock_outs_itemId_fkey")
   @@map("stock_outs")
 }
 
 model Purchase {
-  id             String    @id @default(cuid())
-  code           String    @unique
-  date           DateTime
-  createdById    String?   @map("created_by_id")
-  purchaseTypeId String    @map("purchase_type_id")
-  created_at     DateTime  @default(now())
-  updated_at     DateTime?
-  deleted_at     DateTime?
-
-  // Payment fields
-  paymentTypeId String?   @map("payment_type_id")
-  bankId        String?   @map("bank_id")
-  paidAmount    Decimal?  @map("paid_amount") @db.Decimal(12, 2)
-  paymentDate   DateTime? @map("payment_date")
-
-  user                 User?                  @relation(fields: [createdById], references: [id])
-  items                PurchaseItem[]
-  purchaseType         MasterPurchaseType?    @relation(fields: [purchaseTypeId], references: [id])
-  paymentType          MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
-  bank                 MasterBank?            @relation(fields: [bankId], references: [id])
+  id                   String                 @id @default(cuid())
+  code                 String                 @unique
+  date                 DateTime
+  createdById          String?                @map("created_by_id")
+  purchaseTypeId       String                 @map("purchase_type_id")
+  created_at           DateTime               @default(now())
+  updated_at           DateTime?
+  deleted_at           DateTime?
+  bankId               String?                @map("bank_id")
+  paidAmount           Decimal?               @map("paid_amount") @db.Decimal(12, 2)
+  paymentDate          DateTime?              @map("payment_date")
+  paymentTypeId        String?                @map("payment_type_id")
   PurchaseCancellation PurchaseCancellation?
+  items                PurchaseItem[]
+  bank                 MasterBank?            @relation(fields: [bankId], references: [id])
+  user                 User?                  @relation(fields: [createdById], references: [id])
+  paymentType          MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
+  purchaseType         MasterPurchaseType     @relation(fields: [purchaseTypeId], references: [id])
 
+  @@index([bankId], map: "purchases_bank_id_fkey")
+  @@index([createdById], map: "purchases_created_by_id_fkey")
+  @@index([paymentTypeId], map: "purchases_payment_type_id_fkey")
+  @@index([purchaseTypeId], map: "purchases_purchase_type_id_fkey")
   @@map("purchases")
 }
 
@@ -316,53 +304,51 @@ model PurchaseItem {
   created_at        DateTime   @default(now())
   updated_at        DateTime?
   deleted_at        DateTime?
-  saleId            String?
   itemId            String?
-  is_taken_by_owner Boolean    @default(false) // ✅ Field baru untuk menandai pengambilan oleh owner
+  saleId            String?
+  is_taken_by_owner Boolean    @default(false)
+  Item              Item?      @relation(fields: [itemId], references: [id])
+  purchase          Purchase   @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  Sale              Sale?      @relation(fields: [saleId], references: [id])
 
-  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-  Item     Item?    @relation(fields: [itemId], references: [id])
-  Sale     Sale?    @relation(fields: [saleId], references: [id])
-
+  @@index([itemId], map: "purchase_items_itemId_fkey")
+  @@index([purchaseId], map: "purchase_items_purchase_id_fkey")
+  @@index([saleId], map: "purchase_items_saleId_fkey")
   @@map("purchase_items")
 }
 
-enum ItemStatus {
-  barang_rusak
-  cucian
-  pengecekan
-}
-
 model Sale {
-  id          String    @id @default(cuid())
-  date        DateTime  @default(now())
-  code        String
-  createdById String?   @map("created_by_id")
-  customerId  String?   @map("customer_id")
-  discount    Decimal   @db.Decimal(12, 2)
-  totalPrice  Decimal   @db.Decimal(12, 2)
-  statusId    String?
-  userId      String?   @map("user_id")
-  created_at  DateTime  @default(now())
-  updated_at  DateTime?
-  deleted_at  DateTime?
-
-  // Payment fields
-  paymentTypeId String?   @map("payment_type_id")
-  bankId        String?   @map("bank_id")
-  paidAmount    Decimal?  @map("paid_amount") @db.Decimal(12, 2)
-  changeAmount  Decimal?  @map("change_amount") @db.Decimal(12, 2)
-  paymentDate   DateTime? @map("payment_date")
-
-  user          User?                  @relation(fields: [userId], references: [id])
-  customer      Customer?              @relation(fields: [customerId], references: [id])
-  status        MasterStatus?          @relation(fields: [statusId], references: [id])
-  paymentType   MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
-  bank          MasterBank?            @relation(fields: [bankId], references: [id])
-  saleItems     SaleItem[]
+  id            String                 @id @default(cuid())
+  date          DateTime               @default(now())
+  code          String
+  createdById   String?                @map("created_by_id")
+  customerId    String?                @map("customer_id")
+  discount      Decimal                @db.Decimal(12, 2)
+  totalPrice    Decimal                @db.Decimal(12, 2)
+  statusId      String?
+  userId        String?                @map("user_id")
+  created_at    DateTime               @default(now())
+  updated_at    DateTime?
+  deleted_at    DateTime?
+  bankId        String?                @map("bank_id")
+  changeAmount  Decimal?               @map("change_amount") @db.Decimal(12, 2)
+  paidAmount    Decimal?               @map("paid_amount") @db.Decimal(12, 2)
+  paymentDate   DateTime?              @map("payment_date")
+  paymentTypeId String?                @map("payment_type_id")
   orders        Order[]
   PurcahseItems PurchaseItem[]
+  saleItems     SaleItem[]
+  bank          MasterBank?            @relation(fields: [bankId], references: [id])
+  customer      Customer?              @relation(fields: [customerId], references: [id])
+  paymentType   MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
+  status        MasterStatus?          @relation(fields: [statusId], references: [id])
+  user          User?                  @relation(fields: [userId], references: [id])
 
+  @@index([bankId], map: "sales_bank_id_fkey")
+  @@index([customerId], map: "sales_customer_id_fkey")
+  @@index([paymentTypeId], map: "sales_payment_type_id_fkey")
+  @@index([statusId], map: "sales_statusId_fkey")
+  @@index([userId], map: "sales_user_id_fkey")
   @@map("sales")
 }
 
@@ -374,59 +360,56 @@ model SaleItem {
   price                Decimal             @db.Decimal(12, 2)
   cutting_fee          Decimal             @db.Decimal(12, 2)
   subtotal             Decimal             @db.Decimal(12, 2)
-  discount             Decimal             @db.Decimal(12, 2)
-  re_purchase          Int                 @default(0)
   created_at           DateTime            @default(now())
   updated_at           DateTime?
   deleted_at           DateTime?
-  sale                 Sale                @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  items                Item                @relation(fields: [itemId], references: [id])
-  StockInboundDetail   StockInboundDetail? @relation(fields: [stockInboundDetailId], references: [id])
   stockInboundDetailId String?
+  re_purchase          Int                 @default(0)
+  discount             Decimal             @db.Decimal(12, 2)
+  items                Item                @relation(fields: [itemId], references: [id])
+  sale                 Sale                @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  StockInboundDetail   StockInboundDetail? @relation(fields: [stockInboundDetailId], references: [id])
 
-  //item   Item   @relation(fields: [item_id], references: [id])
+  @@index([itemId], map: "sale_items_item_id_fkey")
+  @@index([saleId], map: "sale_items_sale_id_fkey")
+  @@index([stockInboundDetailId], map: "sale_items_stockInboundDetailId_fkey")
   @@map("sale_items")
 }
 
 model Order {
-  id          String      @id @default(cuid())
-  code        String      @unique
-  date        DateTime    @default(now())
-  customerId  String      @map("customer_id")
-  description String?
-  dpAmount    Decimal     @map("dp_amount") @db.Decimal(12, 2)
-  totalAmount Decimal     @map("total_amount") @db.Decimal(12, 2)
-  status      OrderStatus @default(antrian)
-  createdById String      @map("created_by_id")
-  paymentDate DateTime?   @map("payment_date")
-  created_at  DateTime    @default(now())
-  updated_at  DateTime?
-  deleted_at  DateTime?
-
-  // Payment fields for DP
-  dpPaymentTypeId String?  @map("dp_payment_type_id")
-  dpBankId        String?  @map("dp_bank_id")
-  dpPaidAmount    Decimal? @map("dp_paid_amount") @db.Decimal(12, 2)
-
-  customer       Customer      @relation(fields: [customerId], references: [id])
-  createdBy      User          @relation(fields: [createdById], references: [id])
-  sale           Sale?         @relation(fields: [saleId], references: [id])
-  saleId         String?       @map("sale_id")
-  MasterStatus   MasterStatus? @relation(fields: [masterStatusId], references: [id])
-  masterStatusId String?
-
-  // Payment relations
-  dpPaymentType       MasterJenisPembayaran? @relation(fields: [dpPaymentTypeId], references: [id])
-  dpBank              MasterBank?            @relation(fields: [dpBankId], references: [id])
+  id                  String                 @id @default(cuid())
+  code                String                 @unique
+  date                DateTime               @default(now())
+  customerId          String                 @map("customer_id")
+  description         String?
+  dpAmount            Decimal                @map("dp_amount") @db.Decimal(12, 2)
+  totalAmount         Decimal                @map("total_amount") @db.Decimal(12, 2)
+  status              OrderStatus            @default(antrian)
+  createdById         String                 @map("created_by_id")
+  paymentDate         DateTime?              @map("payment_date")
+  created_at          DateTime               @default(now())
+  updated_at          DateTime?
+  deleted_at          DateTime?
+  saleId              String?                @map("sale_id")
+  masterStatusId      String?
+  dpBankId            String?                @map("dp_bank_id")
+  dpPaidAmount        Decimal?               @map("dp_paid_amount") @db.Decimal(12, 2)
+  dpPaymentTypeId     String?                @map("dp_payment_type_id")
   OrderPaymentHistory OrderPaymentHistory[]
+  createdBy           User                   @relation(fields: [createdById], references: [id])
+  customer            Customer               @relation(fields: [customerId], references: [id])
+  dpBank              MasterBank?            @relation(fields: [dpBankId], references: [id])
+  dpPaymentType       MasterJenisPembayaran? @relation(fields: [dpPaymentTypeId], references: [id])
+  MasterStatus        MasterStatus?          @relation(fields: [masterStatusId], references: [id])
+  sale                Sale?                  @relation(fields: [saleId], references: [id])
 
+  @@index([createdById], map: "orders_created_by_id_fkey")
+  @@index([customerId], map: "orders_customer_id_fkey")
+  @@index([dpBankId], map: "orders_dp_bank_id_fkey")
+  @@index([dpPaymentTypeId], map: "orders_dp_payment_type_id_fkey")
+  @@index([masterStatusId], map: "orders_masterStatusId_fkey")
+  @@index([saleId], map: "orders_sale_id_fkey")
   @@map("orders")
-}
-
-enum OrderStatus {
-  antrian
-  lunas
-  batal
 }
 
 model PurchaseCancellation {
@@ -434,157 +417,150 @@ model PurchaseCancellation {
   purchaseId String   @unique
   reason     String?
   date       DateTime @default(now())
-
-  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
 
   @@map("purchase_cancellations")
 }
 
 model Customer {
-  id          String    @id @default(cuid())
-  name        String
-  phone       String
-  address     String?
-  typeId      String?
-  email       String?
-  no_member   String?
-  customer_no Int?
-  created_at  DateTime  @default(now())
-  updated_at  DateTime?
-  deleted_at  DateTime?
-
+  id                 String               @id @default(cuid())
+  name               String
+  phone              String
+  address            String?
+  typeId             String?
+  email              String?
+  no_member          String?
+  created_at         DateTime             @default(now())
+  updated_at         DateTime?
+  deleted_at         DateTime?
+  customer_no        Int?
   type               MasterCustomerType?  @relation(fields: [typeId], references: [id])
-  sales              Sale[]
   orders             Order[]
   Receivable         Receivable[]
+  sales              Sale[]
   ServiceTransaction ServiceTransaction[]
 
+  @@index([typeId], map: "customers_typeId_fkey")
   @@map("customers")
 }
 
 model Income {
-  id             String   @id @default(cuid())
-  code           String
-  date           DateTime @default(now())
-  amount         Decimal  @db.Decimal(12, 2)
+  id             String     @id @default(cuid())
+  date           DateTime   @default(now())
+  amount         Decimal    @db.Decimal(12, 2)
   description    String?
+  code           String
+  created_at     DateTime   @default(now())
+  created_by_id  String
+  deleted_at     DateTime?
   image_path_url String?
+  updated_at     DateTime?
+  CashFlow       CashFlow[]
+  created_by     User       @relation("UserIncomes", fields: [created_by_id], references: [id])
 
-  created_by_id String
-  created_by    User   @relation("UserIncomes", fields: [created_by_id], references: [id])
-
-  created_at DateTime   @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-  CashFlow   CashFlow[]
-
+  @@index([created_by_id], map: "incomes_created_by_id_fkey")
   @@map("incomes")
 }
 
 model Expense {
-  id             String   @id @default(cuid())
-  code           String?
-  date           DateTime @default(now())
-  amount         Decimal  @db.Decimal(12, 2)
+  id             String     @id @default(cuid())
+  date           DateTime   @default(now())
+  amount         Decimal    @db.Decimal(12, 2)
   description    String?
+  code           String?
+  created_at     DateTime   @default(now())
+  created_by_id  String
+  deleted_at     DateTime?
   image_path_url String?
+  updated_at     DateTime?
+  CashFlow       CashFlow[]
+  created_by     User       @relation("UserExpenses", fields: [created_by_id], references: [id])
 
-  created_by_id String
-  created_by    User   @relation("UserExpenses", fields: [created_by_id], references: [id])
-
-  created_at DateTime   @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-  CashFlow   CashFlow[]
-
+  @@index([created_by_id], map: "expenses_created_by_id_fkey")
   @@map("expenses")
 }
 
 model Receivable {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  amount      Decimal  @db.Decimal(12, 2)
-  dueDate     DateTime
-  status      String   @default("unpaid")
-
-  created_by_id String
-  created_by    User   @relation("UserReceivables", fields: [created_by_id], references: [id])
-
-  payments ReceivablePayment[] // relasi ke pembayaran piutang
-
-  created_at     DateTime      @default(now())
-  updated_at     DateTime?
-  deleted_at     DateTime?
-  MasterStatus   MasterStatus? @relation(fields: [masterStatusId], references: [id])
-  masterStatusId String?
-  Customer       Customer?     @relation(fields: [customerId], references: [id])
+  id             String              @id @default(cuid())
   customerId     String?
+  amount         Decimal             @db.Decimal(12, 2)
+  dueDate        DateTime
+  status         String              @default("unpaid")
+  masterStatusId String?
+  created_at     DateTime            @default(now())
+  created_by_id  String
+  deleted_at     DateTime?
+  description    String?
+  updated_at     DateTime?
+  name           String
+  payments       ReceivablePayment[]
+  created_by     User                @relation("UserReceivables", fields: [created_by_id], references: [id])
+  Customer       Customer?           @relation(fields: [customerId], references: [id])
+  MasterStatus   MasterStatus?       @relation(fields: [masterStatusId], references: [id])
 
+  @@index([created_by_id], map: "receivables_created_by_id_fkey")
+  @@index([customerId], map: "receivables_customerId_fkey")
+  @@index([masterStatusId], map: "receivables_masterStatusId_fkey")
   @@map("receivables")
 }
 
 model ReceivablePayment {
-  id            String     @id @default(cuid())
-  receivable_id String
-  receivable    Receivable @relation(fields: [receivable_id], references: [id])
-
-  payment_date   DateTime @default(now())
-  amount_paid    Decimal  @db.Decimal(12, 2)
+  id             String     @id @default(cuid())
+  receivable_id  String
+  payment_date   DateTime   @default(now())
+  amount_paid    Decimal    @db.Decimal(12, 2)
   note           String?
   image_path_url String?
+  created_by_id  String
+  created_at     DateTime   @default(now())
+  updated_at     DateTime?
+  deleted_at     DateTime?
+  created_by     User       @relation("UserReceivablePayments", fields: [created_by_id], references: [id])
+  receivable     Receivable @relation(fields: [receivable_id], references: [id])
 
-  created_by_id String
-  created_by    User   @relation("UserReceivablePayments", fields: [created_by_id], references: [id])
-
-  created_at DateTime  @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-
+  @@index([created_by_id], map: "receivable_payments_created_by_id_fkey")
+  @@index([receivable_id], map: "receivable_payments_receivable_id_fkey")
   @@map("receivable_payments")
 }
 
 model OpeningBalance {
-  id     String   @id @default(cuid())
-  date   DateTime @default(now())
-  amount Decimal  @db.Decimal(12, 2)
-
+  id            String    @id @default(cuid())
+  date          DateTime  @default(now())
+  amount        Decimal   @db.Decimal(12, 2)
   created_by_id String
-
   updated_by_id String?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime?
+  deleted_at    DateTime?
+  created_by    User      @relation("CreatedOpeningBalances", fields: [created_by_id], references: [id])
+  updated_by    User?     @relation("UpdatedOpeningBalances", fields: [updated_by_id], references: [id])
 
-  created_at DateTime  @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-
-  created_by User  @relation("CreatedOpeningBalances", fields: [created_by_id], references: [id])
-  updated_by User? @relation("UpdatedOpeningBalances", fields: [updated_by_id], references: [id])
-
+  @@index([created_by_id], map: "opening_balances_created_by_id_fkey")
+  @@index([updated_by_id], map: "opening_balances_updated_by_id_fkey")
   @@map("opening_balances")
 }
 
 model CashFlow {
-  id          String   @id @default(cuid())
-  date        DateTime @default(now())
-  code        String
-  type        String // 'income' atau 'expense'
-  amount      Decimal  @db.Decimal(12, 2)
-  description String?
-
-  // Relasi opsional (bisa null jika bukan berasal dari income/expense)
-  income_id  String?
-  expense_id String?
-  income     Income?  @relation(fields: [income_id], references: [id])
-  expense    Expense? @relation(fields: [expense_id], references: [id])
-
-  created_by_id String
-  created_by    User   @relation("UserCashFlows", fields: [created_by_id], references: [id])
-
+  id                 String               @id @default(cuid())
+  date               DateTime             @default(now())
+  code               String
+  type               String
+  amount             Decimal              @db.Decimal(12, 2)
+  description        String?
+  income_id          String?
+  expense_id         String?
+  created_by_id      String
   created_at         DateTime             @default(now())
   updated_at         DateTime?
   deleted_at         DateTime?
+  created_by         User                 @relation("UserCashFlows", fields: [created_by_id], references: [id])
+  expense            Expense?             @relation(fields: [expense_id], references: [id])
+  income             Income?              @relation(fields: [income_id], references: [id])
   ServiceTransaction ServiceTransaction[]
 
+  @@index([created_by_id], map: "cash_flows_created_by_id_fkey")
+  @@index([expense_id], map: "cash_flows_expense_id_fkey")
+  @@index([income_id], map: "cash_flows_income_id_fkey")
   @@map("cash_flows")
 }
 
@@ -594,62 +570,62 @@ model ChatbotSession {
   question  String
   answer    String?
   createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
 
-  user User? @relation(fields: [userId], references: [id])
-
+  @@index([userId], map: "chatbot_sessions_userId_fkey")
   @@map("chatbot_sessions")
 }
 
 model StockItem {
-  id             String    @id @default(cuid())
-  code           String    @unique
-  item_type_id   String
-  kadar_id       String
-  image_path_url String?
-  berat          Decimal   @db.Decimal(10, 2)
-  created_by_id  String
-  created_at     DateTime  @default(now())
-  updated_at     DateTime  @updatedAt
-  deleted_at     DateTime?
-
-  item_type           MasterItemType        @relation(fields: [item_type_id], references: [id], onDelete: Cascade)
-  kadar               MasterKadar           @relation(fields: [kadar_id], references: [id], onDelete: Cascade)
-  created_by          User                  @relation(fields: [created_by_id], references: [id], onDelete: Cascade)
+  id                  String                @id @default(cuid())
+  code                String                @unique
+  item_type_id        String
+  kadar_id            String
+  image_path_url      String?
+  berat               Decimal               @db.Decimal(10, 2)
+  created_by_id       String
+  created_at          DateTime              @default(now())
+  updated_at          DateTime              @updatedAt
+  deleted_at          DateTime?
   items               Item[]
   StockInboundDetail  StockInboundDetail[]
-  StockOutboundDetail StockOutboundDetail[]
+  created_by          User                  @relation(fields: [created_by_id], references: [id], onDelete: Cascade)
+  item_type           MasterItemType        @relation(fields: [item_type_id], references: [id], onDelete: Cascade)
+  kadar               MasterKadar           @relation(fields: [kadar_id], references: [id], onDelete: Cascade)
   StockOpnameDetail   StockOpnameDetail[]
+  StockOutboundDetail StockOutboundDetail[]
 
+  @@index([created_by_id], map: "stock_items_created_by_id_fkey")
+  @@index([item_type_id], map: "stock_items_item_type_id_fkey")
+  @@index([kadar_id], map: "stock_items_kadar_id_fkey")
   @@map("stock_items")
 }
 
 model MasterSupplier {
-  id         String    @id @default(cuid())
-  name       String
-  address    String?
-  phone      String?
-  email      String?
-  created_at DateTime  @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-
-  stockInboundDetails StockInboundDetail[]
+  id                  String               @id @default(cuid())
+  name                String
+  address             String?
+  phone               String?
+  email               String?
+  created_at          DateTime             @default(now())
+  updated_at          DateTime?
+  deleted_at          DateTime?
   StockInbound        StockInbound[]
+  stockInboundDetails StockInboundDetail[]
 
   @@map("master_suppliers")
 }
 
 model MasterItemInputType {
-  id          String    @id @default(cuid())
-  code        String
-  name        String
-  description String?
-  fee         Decimal   @db.Decimal(10, 2)
-  price       Decimal   @db.Decimal(10, 2)
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
-
+  id                 String               @id @default(cuid())
+  code               String
+  name               String
+  description        String?
+  fee                Decimal              @db.Decimal(10, 2)
+  price              Decimal              @db.Decimal(10, 2)
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
+  deleted_at         DateTime?
   StockInbound       StockInbound[]
   StockInboundDetail StockInboundDetail[]
 
@@ -657,198 +633,194 @@ model MasterItemInputType {
 }
 
 model StockInbound {
-  id              String    @id @default(cuid())
-  code            String    @unique
+  id              String               @id @default(cuid())
+  code            String               @unique
   date            DateTime
-  itemInputTypeId String    @map("item_input_id")
+  itemInputTypeId String               @map("item_input_id")
   description     String?
-  createdById     String    @map("created_by_id")
-  supplierId      String?   @map("supplier_id")
-  created_at      DateTime  @default(now())
+  createdById     String               @map("created_by_id")
+  supplierId      String?              @map("supplier_id")
+  created_at      DateTime             @default(now())
   updated_at      DateTime?
   deleted_at      DateTime?
+  barcodeLogs     BarcodePrintLog[]
+  createdBy       User                 @relation(fields: [createdById], references: [id])
+  itemInputType   MasterItemInputType  @relation(fields: [itemInputTypeId], references: [id])
+  supplier        MasterSupplier?      @relation(fields: [supplierId], references: [id])
+  details         StockInboundDetail[]
 
-  createdBy     User                 @relation(fields: [createdById], references: [id])
-  details       StockInboundDetail[]
-  itemInputType MasterItemInputType  @relation(fields: [itemInputTypeId], references: [id])
-  supplier      MasterSupplier?      @relation(fields: [supplierId], references: [id])
-  barcodeLogs   BarcodePrintLog[]
-
+  @@index([createdById], map: "stock_inbound_created_by_id_fkey")
+  @@index([itemInputTypeId], map: "stock_inbound_item_input_id_fkey")
+  @@index([supplierId], map: "stock_inbound_supplier_id_fkey")
   @@map("stock_inbound")
 }
 
 model StockInboundDetail {
-  id             String    @id @default(cuid())
-  stockInboundId String    @map("stock_inbound_id")
-  stockItemId    String    @map("stock_item_id")
-  note           String?
-  model          String?
-  imageUrl       String?   @map("image_url")
-  barcode        String?   @unique
-  status         String?
-  weight         Decimal?  @db.Decimal(10, 2)
-  quantity       Int       @default(0)
-  price          Decimal?  @db.Decimal(10, 2)
-  fee            Decimal?  @db.Decimal(10, 2)
-  created_at     DateTime  @default(now())
-  updated_at     DateTime?
-  deleted_at     DateTime?
-
+  id                    String               @id @default(cuid())
+  stockInboundId        String               @map("stock_inbound_id")
+  stockItemId           String               @map("stock_item_id")
+  note                  String?
+  model                 String?
+  imageUrl              String?              @map("image_url")
+  barcode               String?              @unique
+  status                String?
+  weight                Decimal?             @db.Decimal(10, 2)
+  quantity              Int                  @default(0)
+  price                 Decimal?             @db.Decimal(10, 2)
+  fee                   Decimal?             @db.Decimal(10, 2)
+  created_at            DateTime             @default(now())
+  updated_at            DateTime?
+  deleted_at            DateTime?
+  masterSupplierId      String?
+  masterItemInputTypeId String?
+  barcodeLogs           BarcodePrintLog[]
+  itemLinks             ItemInboundLink[]
+  saleItems             SaleItem[]
+  MasterItemInputType   MasterItemInputType? @relation(fields: [masterItemInputTypeId], references: [id])
+  MasterSupplier        MasterSupplier?      @relation(fields: [masterSupplierId], references: [id])
   stockInbound          StockInbound         @relation(fields: [stockInboundId], references: [id])
   stockItem             StockItem            @relation(fields: [stockItemId], references: [id])
-  MasterSupplier        MasterSupplier?      @relation(fields: [masterSupplierId], references: [id])
-  masterSupplierId      String?
-  MasterItemInputType   MasterItemInputType? @relation(fields: [masterItemInputTypeId], references: [id])
-  masterItemInputTypeId String?
-  itemLinks             ItemInboundLink[]
-  barcodeLogs           BarcodePrintLog[]
-  saleItems             SaleItem[]
 
+  @@index([masterItemInputTypeId], map: "stock_inbound_detail_masterItemInputTypeId_fkey")
+  @@index([masterSupplierId], map: "stock_inbound_detail_masterSupplierId_fkey")
+  @@index([stockInboundId], map: "stock_inbound_detail_stock_inbound_id_fkey")
+  @@index([stockItemId], map: "stock_inbound_detail_stock_item_id_fkey")
   @@map("stock_inbound_detail")
 }
 
 model StockOutbound {
-  id          String    @id @default(cuid())
-  code        String    @unique
-  date        DateTime  @default(now())
+  id          String                @id @default(cuid())
+  code        String                @unique
+  date        DateTime              @default(now())
   description String?
-  createdById String    @map("created_by_id")
-  created_at  DateTime  @default(now())
+  createdById String                @map("created_by_id")
+  created_at  DateTime              @default(now())
   updated_at  DateTime?
   deleted_at  DateTime?
+  createdBy   User                  @relation(fields: [createdById], references: [id])
+  details     StockOutboundDetail[]
 
-  createdBy User                  @relation(fields: [createdById], references: [id])
-  details   StockOutboundDetail[]
-
+  @@index([createdById], map: "stock_outbound_created_by_id_fkey")
   @@map("stock_outbound")
 }
 
 model StockOutboundDetail {
-  id          String    @id @default(cuid())
-  outboundId  String    @map("outbound_id")
-  stockItemId String    @map("stock_item_id")
+  id          String        @id @default(cuid())
+  outboundId  String        @map("outbound_id")
+  stockItemId String        @map("stock_item_id")
   quantity    Int
-  weight      Decimal   @db.Decimal(10, 2)
-  created_at  DateTime  @default(now())
+  weight      Decimal       @db.Decimal(10, 2)
+  created_at  DateTime      @default(now())
   updated_at  DateTime?
   deleted_at  DateTime?
+  outbound    StockOutbound @relation(fields: [outboundId], references: [id], onDelete: Cascade)
+  stockItem   StockItem     @relation(fields: [stockItemId], references: [id])
 
-  outbound  StockOutbound @relation(fields: [outboundId], references: [id], onDelete: Cascade)
-  stockItem StockItem     @relation(fields: [stockItemId], references: [id])
-
+  @@index([outboundId], map: "stock_outbound_details_outbound_id_fkey")
+  @@index([stockItemId], map: "stock_outbound_details_stock_item_id_fkey")
   @@map("stock_outbound_details")
 }
 
-enum StockOpnameStatus {
-  draft
-  active
-  submitted
-  completed
-  approved
-  rejected
-  cancelled
-  inactive
-}
-
-enum CorrectionStatus {
-  pending
-  approved
-  rejected
-}
-
 model StockOpname {
-  id                  String            @id @default(cuid())
-  code                String            @unique
-  date                DateTime          @default(now())
-  createdById         String            @map("created_by_id")
-  status              StockOpnameStatus @default(draft)
-  totalWeight         Decimal           @default(0) @db.Decimal(12, 2)
-  totalQuantity       Int               @default(0)
-  actualTotalWeight   Decimal           @default(0) @db.Decimal(12, 2)
-  actualTotalQuantity Int               @default(0)
-  adjustmentRequired  Boolean           @default(false)
-  adjustmentRequested Boolean           @default(false)
-  adjustmentApproved  Boolean           @default(false)
-  approvedById        String?           @map("approved_by_id")
-  approvedAt          DateTime?         @map("approved_at")
+  id                  String                  @id @default(cuid())
+  code                String                  @unique
+  date                DateTime                @default(now())
+  createdById         String                  @map("created_by_id")
+  status              StockOpnameStatus       @default(draft)
+  totalWeight         Decimal                 @default(0.00) @db.Decimal(12, 2)
+  totalQuantity       Int                     @default(0)
+  actualTotalWeight   Decimal                 @default(0.00) @db.Decimal(12, 2)
+  actualTotalQuantity Int                     @default(0)
+  adjustmentRequired  Boolean                 @default(false)
+  adjustmentRequested Boolean                 @default(false)
+  adjustmentApproved  Boolean                 @default(false)
+  approvedById        String?                 @map("approved_by_id")
+  approvedAt          DateTime?               @map("approved_at")
   notes               String?
-  created_at          DateTime          @default(now())
-  updated_at          DateTime          @updatedAt
+  created_at          DateTime                @default(now())
+  updated_at          DateTime                @updatedAt
   deleted_at          DateTime?
+  itemId              String?
+  corrections         StockOpnameCorrection[]
+  details             StockOpnameDetail[]
+  histories           StockOpnameHistory[]
+  snapshots           StockOpnameSnapshot[]
+  approvedBy          User?                   @relation("StockOpnameApprovedBy", fields: [approvedById], references: [id])
+  createdBy           User                    @relation("StockOpnameCreatedBy", fields: [createdById], references: [id])
+  Item                Item?                   @relation(fields: [itemId], references: [id])
 
-  createdBy   User                    @relation("StockOpnameCreatedBy", fields: [createdById], references: [id])
-  approvedBy  User?                   @relation("StockOpnameApprovedBy", fields: [approvedById], references: [id])
-  details     StockOpnameDetail[]
-  corrections StockOpnameCorrection[]
-  histories   StockOpnameHistory[]
-  snapshots   StockOpnameSnapshot[]
-  Item        Item?                   @relation(fields: [itemId], references: [id])
-  itemId      String?
-
+  @@index([approvedById], map: "stock_opnames_approved_by_id_fkey")
+  @@index([createdById], map: "stock_opnames_created_by_id_fkey")
+  @@index([itemId], map: "stock_opnames_itemId_fkey")
   @@map("stock_opnames")
 }
 
 model StockOpnameDetail {
-  id             String    @id @default(cuid())
-  stockOpnameId  String    @map("stock_opname_id")
-  stockItemId    String    @map("stock_item_id")
-  systemWeight   Decimal   @db.Decimal(12, 2)
+  id             String                        @id @default(cuid())
+  stockOpnameId  String                        @map("stock_opname_id")
+  stockItemId    String                        @map("stock_item_id")
+  systemWeight   Decimal                       @db.Decimal(12, 2)
   systemQuantity Int
-  actualWeight   Decimal?  @db.Decimal(12, 2)
+  actualWeight   Decimal?                      @db.Decimal(12, 2)
   actualQuantity Int?
-  variance       Decimal?  @db.Decimal(12, 2)
+  variance       Decimal?                      @db.Decimal(12, 2)
   notes          String?
-  inputById      String?   @map("input_by_id")
-  inputAt        DateTime? @map("input_at")
-  created_at     DateTime  @default(now())
-  updated_at     DateTime? @updatedAt
+  inputById      String?                       @map("input_by_id")
+  inputAt        DateTime?                     @map("input_at")
+  created_at     DateTime                      @default(now())
+  updated_at     DateTime?                     @updatedAt
   deleted_at     DateTime?
-  barcodeCheck   Json?     @map("barcode_check") // ✅ simpan JSON
+  barcodeCheck   Json?                         @map("barcode_check")
+  corrections    StockOpnameCorrectionDetail[]
+  inputBy        User?                         @relation(fields: [inputById], references: [id])
+  stockItem      StockItem                     @relation(fields: [stockItemId], references: [id])
+  stockOpname    StockOpname                   @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
+  snapshots      StockOpnameSnapshot[]
 
-  stockOpname StockOpname                   @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
-  stockItem   StockItem                     @relation(fields: [stockItemId], references: [id])
-  inputBy     User?                         @relation(fields: [inputById], references: [id])
-  corrections StockOpnameCorrectionDetail[]
-  snapshots   StockOpnameSnapshot[]
-
+  @@index([inputById], map: "stock_opname_details_input_by_id_fkey")
+  @@index([stockItemId], map: "stock_opname_details_stock_item_id_fkey")
+  @@index([stockOpnameId], map: "stock_opname_details_stock_opname_id_fkey")
   @@map("stock_opname_details")
 }
 
 model StockOpnameCorrection {
-  id              String           @id @default(cuid())
-  stockOpnameId   String           @map("stock_opname_id")
-  requestedById   String           @map("requested_by_id")
-  approvedById    String?          @map("approved_by_id")
-  status          CorrectionStatus @default(pending)
-  correctionNotes String?          @map("correction_notes")
-  approvalNotes   String?          @map("approval_notes")
-  approvedAt      DateTime?        @map("approved_at")
-  created_at      DateTime         @default(now())
-  updated_at      DateTime?        @updatedAt
+  id              String                        @id @default(cuid())
+  stockOpnameId   String                        @map("stock_opname_id")
+  requestedById   String                        @map("requested_by_id")
+  approvedById    String?                       @map("approved_by_id")
+  status          CorrectionStatus              @default(pending)
+  correctionNotes String?                       @map("correction_notes")
+  approvalNotes   String?                       @map("approval_notes")
+  approvedAt      DateTime?                     @map("approved_at")
+  created_at      DateTime                      @default(now())
+  updated_at      DateTime?                     @updatedAt
   deleted_at      DateTime?
+  details         StockOpnameCorrectionDetail[]
+  approvedBy      User?                         @relation("CorrectionApprovedBy", fields: [approvedById], references: [id])
+  requestedBy     User                          @relation("CorrectionCreatedBy", fields: [requestedById], references: [id])
+  stockOpname     StockOpname                   @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
 
-  stockOpname StockOpname                   @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
-  requestedBy User                          @relation("CorrectionCreatedBy", fields: [requestedById], references: [id])
-  approvedBy  User?                         @relation("CorrectionApprovedBy", fields: [approvedById], references: [id])
-  details     StockOpnameCorrectionDetail[]
-
+  @@index([approvedById], map: "stock_opname_corrections_approved_by_id_fkey")
+  @@index([requestedById], map: "stock_opname_corrections_requested_by_id_fkey")
+  @@index([stockOpnameId], map: "stock_opname_corrections_stock_opname_id_fkey")
   @@map("stock_opname_corrections")
 }
 
 model StockOpnameCorrectionDetail {
-  id                String    @id @default(cuid())
-  correctionId      String    @map("correction_id")
-  detailId          String    @map("detail_id")
-  correctedWeight   Decimal   @db.Decimal(12, 2)
+  id                String                @id @default(cuid())
+  correctionId      String                @map("correction_id")
+  detailId          String                @map("detail_id")
+  correctedWeight   Decimal               @db.Decimal(12, 2)
   correctedQuantity Int
-  correctionNotes   String?   @map("correction_notes")
-  created_at        DateTime  @default(now())
-  updated_at        DateTime? @updatedAt
+  correctionNotes   String?               @map("correction_notes")
+  created_at        DateTime              @default(now())
+  updated_at        DateTime?             @updatedAt
   deleted_at        DateTime?
+  correction        StockOpnameCorrection @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+  detail            StockOpnameDetail     @relation(fields: [detailId], references: [id])
 
-  correction StockOpnameCorrection @relation(fields: [correctionId], references: [id], onDelete: Cascade)
-  detail     StockOpnameDetail     @relation(fields: [detailId], references: [id])
-
+  @@index([correctionId], map: "stock_opname_correction_details_correction_id_fkey")
+  @@index([detailId], map: "stock_opname_correction_details_detail_id_fkey")
   @@map("stock_opname_correction_details")
 }
 
@@ -861,9 +833,11 @@ model StockOpnameHistory {
   created_at    DateTime    @default(now())
   updated_at    DateTime?   @updatedAt
   deleted_at    DateTime?
-  stockOpname   StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
   performedBy   User?       @relation(fields: [performedById], references: [id])
+  stockOpname   StockOpname @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
 
+  @@index([performedById], map: "stock_opname_histories_performed_by_id_fkey")
+  @@index([stockOpnameId], map: "stock_opname_histories_stock_opname_id_fkey")
   @@map("stock_opname_histories")
 }
 
@@ -877,22 +851,23 @@ model StockOpnameSnapshot {
   created_at    DateTime          @default(now())
   updated_at    DateTime?         @updatedAt
   deleted_at    DateTime?
-  stockOpname   StockOpname       @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
   detail        StockOpnameDetail @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  stockOpname   StockOpname       @relation(fields: [stockOpnameId], references: [id], onDelete: Cascade)
 
+  @@index([detailId], map: "stock_opname_snapshots_detail_id_fkey")
+  @@index([stockOpnameId], map: "stock_opname_snapshots_stock_opname_id_fkey")
   @@map("stock_opname_snapshots")
 }
 
-// NEW: Access Log Table
 model AccessLog {
   id          String    @id @default(cuid())
   userId      String?
-  action      String // CREATE, READ, UPDATE, DELETE, LOGIN, LOGOUT, etc.
-  resource    String // Table name or resource being accessed
-  resourceId  String? // ID of the specific resource
-  description String? // Detailed description of the action
-  ipAddress   String? // IP address of the user
-  userAgent   String? // User agent string
+  action      String
+  resource    String
+  resourceId  String?
+  description String?
+  ipAddress   String?
+  userAgent   String?
   timestamp   DateTime  @default(now())
   created_at  DateTime  @default(now())
   updated_at  DateTime? @updatedAt
@@ -919,129 +894,160 @@ model TempBarcode {
 }
 
 model ItemInboundLink {
-  id             String   @id @default(cuid())
-  itemId         String   @map("item_id")
-  stockDetailId  String   @map("stock_detail_id")
+  id             String             @id @default(cuid())
+  itemId         String             @map("item_id")
+  stockDetailId  String             @map("stock_detail_id")
   quantityChange Int
   isNew          Boolean
-  createdAt      DateTime @default(now())
+  createdAt      DateTime           @default(now())
+  barcodeLogs    BarcodePrintLog[]
+  item           Item               @relation(fields: [itemId], references: [id])
+  stockDetail    StockInboundDetail @relation(fields: [stockDetailId], references: [id])
 
-  item        Item               @relation(fields: [itemId], references: [id])
-  stockDetail StockInboundDetail @relation(fields: [stockDetailId], references: [id])
-  barcodeLogs BarcodePrintLog[]
-
+  @@index([itemId], map: "item_inbound_links_item_id_fkey")
+  @@index([stockDetailId], map: "item_inbound_links_stock_detail_id_fkey")
   @@map("item_inbound_links")
 }
 
 model BarcodePrintLog {
-  id             String   @id @default(cuid())
-  stockInboundId String?  @map("stock_inbound_id")
-  stockDetailId  String?  @map("stock_detail_id")
-  itemId         String?  @map("item_id")
-  linkId         String?  @map("link_id")
-  userId         String   @map("user_id")
-  printCount     Int      @default(1)
-  printedAt      DateTime @default(now())
+  id             String              @id @default(cuid())
+  stockInboundId String?             @map("stock_inbound_id")
+  stockDetailId  String?             @map("stock_detail_id")
+  itemId         String?             @map("item_id")
+  linkId         String?             @map("link_id")
+  userId         String              @map("user_id")
+  printCount     Int                 @default(1)
+  printedAt      DateTime            @default(now())
+  item           Item?               @relation(fields: [itemId], references: [id])
+  link           ItemInboundLink?    @relation(fields: [linkId], references: [id])
+  stockDetail    StockInboundDetail? @relation(fields: [stockDetailId], references: [id])
+  stockInbound   StockInbound?       @relation(fields: [stockInboundId], references: [id])
+  user           User                @relation(fields: [userId], references: [id])
 
-  stockInbound StockInbound?       @relation(fields: [stockInboundId], references: [id])
-  stockDetail  StockInboundDetail? @relation(fields: [stockDetailId], references: [id])
-  item         Item?               @relation(fields: [itemId], references: [id])
-  link         ItemInboundLink?    @relation(fields: [linkId], references: [id])
-  user         User                @relation(fields: [userId], references: [id])
-
+  @@index([itemId], map: "barcode_print_logs_item_id_fkey")
+  @@index([linkId], map: "barcode_print_logs_link_id_fkey")
+  @@index([stockDetailId], map: "barcode_print_logs_stock_detail_id_fkey")
+  @@index([stockInboundId], map: "barcode_print_logs_stock_inbound_id_fkey")
+  @@index([userId], map: "barcode_print_logs_user_id_fkey")
   @@map("barcode_print_logs")
 }
 
 model ServiceTransaction {
-  id           String   @id @default(cuid())
-  code         String
-  date         DateTime @default(now())
-  customer_id  String?
-  service_type String
-  item_name    String?
-  amount       Decimal  @db.Decimal(12, 2)
-  description  String?
-
-  // Payment fields
-  paymentTypeId String?   @map("payment_type_id")
-  bankId        String?   @map("bank_id")
-  paidAmount    Decimal?  @map("paid_amount") @db.Decimal(12, 2)
-  changeAmount  Decimal?  @map("change_amount") @db.Decimal(12, 2)
-  paymentDate   DateTime? @map("payment_date")
-
-  // Relasi ke User (petugas kasir)
+  id            String                 @id @default(cuid())
+  code          String
+  date          DateTime               @default(now())
+  customer_id   String?
+  service_type  String
+  item_name     String?
+  amount        Decimal                @db.Decimal(12, 2)
+  description   String?
   created_by_id String
-  created_by    User   @relation("UserServiceTransactions", fields: [created_by_id], references: [id])
+  cashflow_id   String?
+  created_at    DateTime               @default(now())
+  updated_at    DateTime?
+  deleted_at    DateTime?
+  bankId        String?                @map("bank_id")
+  changeAmount  Decimal?               @map("change_amount") @db.Decimal(12, 2)
+  paidAmount    Decimal?               @map("paid_amount") @db.Decimal(12, 2)
+  paymentDate   DateTime?              @map("payment_date")
+  paymentTypeId String?                @map("payment_type_id")
+  bank          MasterBank?            @relation(fields: [bankId], references: [id])
+  cashflow      CashFlow?              @relation(fields: [cashflow_id], references: [id])
+  created_by    User                   @relation("UserServiceTransactions", fields: [created_by_id], references: [id])
+  customer      Customer?              @relation(fields: [customer_id], references: [id])
+  paymentType   MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
 
-  // Opsional relasi ke cashflow (biar bisa masuk ke laporan keuangan)
-  cashflow_id String?
-  cashflow    CashFlow? @relation(fields: [cashflow_id], references: [id])
-
-  // Relasi payment
-  paymentType MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
-  bank        MasterBank?            @relation(fields: [bankId], references: [id])
-
-  created_at DateTime  @default(now())
-  updated_at DateTime?
-  deleted_at DateTime?
-  customer   Customer? @relation(fields: [customer_id], references: [id])
-
+  @@index([bankId], map: "service_transactions_bank_id_fkey")
+  @@index([cashflow_id], map: "service_transactions_cashflow_id_fkey")
+  @@index([created_by_id], map: "service_transactions_created_by_id_fkey")
+  @@index([customer_id], map: "service_transactions_customer_id_fkey")
+  @@index([paymentTypeId], map: "service_transactions_payment_type_id_fkey")
   @@map("service_transactions")
 }
 
 model MasterJenisPembayaran {
-  id         String    @id @default(cuid())
-  code       String    @unique
-  name       String
-  isTransfer Boolean   @default(false) // True if this payment type requires bank details
-  created_at DateTime  @default(now())
-  updated_at DateTime? @updatedAt
-  deleted_at DateTime?
-
-  banks               MasterBank[] // Relation to MasterBank for transfer payment types
+  id                  String                @id @default(cuid())
+  code                String                @unique
+  name                String
+  isTransfer          Boolean               @default(false)
+  created_at          DateTime              @default(now())
+  updated_at          DateTime?             @updatedAt
+  deleted_at          DateTime?
+  banks               MasterBank[]
+  OrderPaymentHistory OrderPaymentHistory[]
+  Order               Order[]
   Purchase            Purchase[]
   Sale                Sale[]
-  Order               Order[]
   ServiceTransaction  ServiceTransaction[]
-  OrderPaymentHistory OrderPaymentHistory[]
 
   @@map("master_jenis_pembayaran")
 }
 
 model MasterBank {
-  id          String    @id @default(cuid())
-  code        String    @unique
-  name        String
-  accountNo   String    @map("account_no")
-  accountName String    @map("account_name")
-  created_at  DateTime  @default(now())
-  updated_at  DateTime? @updatedAt
-  deleted_at  DateTime?
-
+  id                  String                @id @default(cuid())
+  code                String                @unique
+  name                String
+  accountNo           String                @map("account_no")
+  accountName         String                @map("account_name")
+  created_at          DateTime              @default(now())
+  updated_at          DateTime?             @updatedAt
+  deleted_at          DateTime?
   paymentTypeId       String
   paymentType         MasterJenisPembayaran @relation(fields: [paymentTypeId], references: [id])
+  OrderPaymentHistory OrderPaymentHistory[]
+  Order               Order[]
   Purchase            Purchase[]
   Sale                Sale[]
-  Order               Order[]
   ServiceTransaction  ServiceTransaction[]
-  OrderPaymentHistory OrderPaymentHistory[]
 
+  @@index([paymentTypeId], map: "master_banks_paymentTypeId_fkey")
   @@map("master_banks")
 }
 
 model OrderPaymentHistory {
-  id              String   @id @default(cuid())
-  orderId         String   @map("order_id")
-  paymentAmount   Decimal  @map("payment_amount") @db.Decimal(12, 2)
-  paymentDate     DateTime @map("payment_date")
-  paymentTypeId   String?  @map("payment_type_id")
-  bankId          String?  @map("bank_id")
-  remainingAmount Decimal  @map("remaining_amount") @db.Decimal(12, 2)
-  created_at      DateTime @default(now())
+  id              String                 @id @default(cuid())
+  orderId         String                 @map("order_id")
+  paymentAmount   Decimal                @map("payment_amount") @db.Decimal(12, 2)
+  paymentDate     DateTime               @map("payment_date")
+  paymentTypeId   String?                @map("payment_type_id")
+  bankId          String?                @map("bank_id")
+  remainingAmount Decimal                @map("remaining_amount") @db.Decimal(12, 2)
+  created_at      DateTime               @default(now())
+  bank            MasterBank?            @relation(fields: [bankId], references: [id])
+  order           Order                  @relation(fields: [orderId], references: [id])
+  paymentType     MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
 
-  order       Order                  @relation(fields: [orderId], references: [id])
-  paymentType MasterJenisPembayaran? @relation(fields: [paymentTypeId], references: [id])
-  bank        MasterBank?            @relation(fields: [bankId], references: [id])
-
+  @@index([bankId], map: "order_payment_history_bank_id_fkey")
+  @@index([orderId], map: "order_payment_history_order_id_fkey")
+  @@index([paymentTypeId], map: "order_payment_history_payment_type_id_fkey")
   @@map("order_payment_history")
+}
+
+enum ItemStatus {
+  barang_rusak
+  cucian
+  pengecekan
+}
+
+enum OrderStatus {
+  antrian
+  lunas
+  batal
+}
+
+enum StockOpnameStatus {
+  draft
+  active
+  submitted
+  completed
+  approved
+  rejected
+  cancelled
+  inactive
+}
+
+enum CorrectionStatus {
+  pending
+  approved
+  rejected
 }

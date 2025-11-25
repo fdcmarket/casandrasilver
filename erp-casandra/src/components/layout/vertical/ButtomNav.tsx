@@ -22,7 +22,15 @@ const BottomNav = () => {
         }}
         elevation={10}
       >
-        <BottomNavigation showLabels>
+        <BottomNavigation
+          showLabels
+          sx={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0
+          }}
+        >
           <BottomNavigationAction
             label="Barang"
             icon={<InventoryIcon />}
